@@ -158,6 +158,12 @@ public class NetApiController {
         nets.equipment(id, call, values);
     }
 
+    @GetMapping(value = "/completedNets/{id}/activityReports", produces = "application/pdf")
+    public ResponseEntity<byte[]> activityReport(@PathVariable String id) throws IOException {
+        archived(id);
+        return pdfDownload(id, "ics-214", new com.kc1vmz.netcentral.net.NetActivityReport().render(nets.snapshot(id), nets.messages(id)));
+    }
+
     @GetMapping(value = "/completedNets/{id}/questionAnswerReports", produces = "application/pdf")
     public ResponseEntity<byte[]> questionReport(@PathVariable String id) throws IOException {
         archived(id);

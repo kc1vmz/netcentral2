@@ -76,7 +76,7 @@
       if(token !== generation) return;
       const n=s.net;
       facts(el('details'),[['Callsign',n.callsign],['Name',n.name],['Description',n.description],['Check-in',n.open?'Open':'Closed'],['Status','Archived'],['Start time',time(n.startTime)],['End time',time(n.endTime)],['Voice frequency',n.voiceFrequency]]);
-      for(const [path,label] of [['participationReports','Generate ICS 309 Report'],['messageReports','Generate Message Report'],['questionAnswerReports','Generate Q&A Report']]) {
+      for(const [path,label] of [['activityReports','Generate ICS 214 Report'],['participationReports','Generate ICS 309 Report'],['messageReports','Generate Message Report'],['questionAnswerReports','Generate Q&A Report']]) {
         const a=text('a',label); a.className='button-link'; a.href='/api/v1/completedNets/'+encodeURIComponent(id)+'/'+path; el('reports').append(a);
       }
       const participants = netParticipantRows(s.participants, s.expectedParticipants);

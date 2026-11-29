@@ -263,7 +263,7 @@ class NetWorkflowTest {
             assertThat(json(browser, browser.get("/api/v1/completedNets/" + id + "/participants")).size()).isEqualTo(1);
             assertThat(browser.send("POST", "/api/v1/nets/" + id + "/participants/N2ABC", Map.of()).statusCode())
                     .isEqualTo(409);
-            for (String kind : List.of("participationReports", "messageReports")) {
+            for (String kind : List.of("participationReports", "messageReports", "activityReports")) {
                 var response = browser.client.send(HttpRequest
                         .newBuilder(browser.base.resolve("/api/v1/completedNets/" + id + "/" + kind)).GET().build(),
                         HttpResponse.BodyHandlers.ofByteArray());
@@ -317,6 +317,7 @@ class NetWorkflowTest {
             long version = json(admin, admin.get("/api/v1/nets/" + id)).path("version").asLong();
             assertThat(admin.send("DELETE", "/api/v1/nets/" + id + "?version=" + version, Map.of()).statusCode())
                     .isEqualTo(200);
+            assertThat(outsider.get("/api/v1/completedNets/" + id + "/activityReports").statusCode()).isEqualTo(403);
             assertThat(outsider.get("/api/v1/completedNets/" + id + "/participationReports").statusCode())
                     .isEqualTo(403);
             assertThat(outsider.get("/api/v1/completedNets/" + id + "/messages").statusCode()).isEqualTo(403);
