@@ -55,7 +55,11 @@ O callsign - get known operational status of a station by its callsign
 
 Q - send a question to all participants in net
 
+Q - send a Request for Information strip as a question to all participants in net
+
 A n - answer question n sent to the net
+
+A Sn - answer strip question Sn sent to the net
 
 QL - send a list of unanswered questions
 
