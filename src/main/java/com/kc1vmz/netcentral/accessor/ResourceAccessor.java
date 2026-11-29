@@ -73,7 +73,7 @@ public class ResourceAccessor {
                 || Math.abs(input.path("lat").asDouble()) > 90 || Math.abs(input.path("lon").asDouble()) > 180)
             throw bad("Valid decimal latitude and longitude required");
         String type = field(input, "type", 30, true);
-        if (!Set.of("RESOURCE", "SHELTER", "EOC", "MEDICAL", "NETMGR", "OBJECT").contains(type))
+        if (!Set.of("RESOURCE", "SHELTER", "EOC", "MEDICAL", "NETMGR", "OBJECT", "LIFELINE").contains(type))
             throw bad("Unknown object type");
         ObjectNode data = store.mapper().createObjectNode();
         data.put("callsign", name);
@@ -90,6 +90,25 @@ public class ResourceAccessor {
         var old = store.find("OBJECT", id);
         if (old != null && old.data().has("keyValues"))
             data.set("keyValues", old.data().get("keyValues"));
+        if (old != null && !type.equals(old.data().path("type").asText())
+                && (type.equals("LIFELINE") || old.data().path("type").asText().equals("LIFELINE")))
+            throw bad("Lifeline objects must be created as new objects; their type cannot change");
+        if (type.equals("LIFELINE")) {
+            Map<String,String> values = Lifelines.values(data.path("keyValues"));
+            if (input.has("keyValues")) {
+                if (!input.path("keyValues").isObject()) throw bad("keyValues must be an object");
+                values.putAll(Lifelines.values(input.path("keyValues")));
+            }
+            if (creating) { values.putIfAbsent("status", "GY"); values.putIfAbsent("ETAG", ""); }
+            data.set("keyValues", store.mapper().valueToTree(Lifelines.validate(type, values)));
+            if (!input.has("symbolTableId") && !input.has("symbolTableCode")) {
+                String symbol = old == null ? Lifelines.symbol(values)
+                    : old.data().path("symbolTableId").asText("/") + old.data().path("symbolTableCode").asText(";");
+                data.put("symbolTableId", symbol.substring(0,1)); data.put("symbolTableCode", symbol.substring(1));
+            }
+        } else if (Lifelines.derived(type) && input.has("keyValues")) {
+            Lifelines.validate(type, Lifelines.values(input.path("keyValues")));
+        }
         data.set("types", store.mapper().valueToTree(policy.classifyObject(data)));
         var saved = store.saveInternal("OBJECT", id, creating ? store.accounts().current().id() : old.ownerId(), data);
         if (creating || input.has("communicationMode")) {
@@ -142,8 +161,11 @@ public class ResourceAccessor {
     }
 
     public OperationsStore.Entry valuesInternal(OperationsStore.Entry old, Map<String, String> values) {
+        values = Lifelines.validate(old.data().path("type").asText(), values);
         if (values.size() > 100)
             throw bad("At most 100 resource values");
+        // Validate the complete update before recording history, including radio error replies.
+        values.forEach((k,v) -> { text(k, 80, true); text(v, 1000, false); });
         ObjectNode data = old.data().deepCopy(), fields = store.mapper().createObjectNode();
         values.forEach((k, v) -> {
             String key = text(k, 80, true), value = text(v, 1000, false);
@@ -160,7 +182,9 @@ public class ResourceAccessor {
                         old.id(), k, "[removed]", now());
         });
         data.set("keyValues", fields);
-        return store.saveInternal("OBJECT", old.id(), old.ownerId(), data);
+        var saved = store.saveInternal("OBJECT", old.id(), old.ownerId(), data);
+        if (data.path("type").asText().equals("LIFELINE") && data.path("alive").asBoolean()) beacon(saved);
+        return saved;
     }
 
     public List<Map<String, Object>> history(String id) {
@@ -174,7 +198,7 @@ public class ResourceAccessor {
         String position = coordinate(d.path("lat").asDouble(), true) + d.path("symbolTableId").asText()
                 + coordinate(d.path("lon").asDouble(), false) + d.path("symbolTableCode").asText();
         return new Packet(object.id(), "APANC1", List.of(), ";" + String.format("%-9s", object.id())
-                + (d.path("alive").asBoolean() ? "*" : "_") + stamp + position + d.path("comment").asText());
+                + (d.path("alive").asBoolean() ? "*" : "_") + stamp + position + Lifelines.comment(d));
     }
 
     public static String coordinate(double v, boolean latitude) {
@@ -187,6 +211,9 @@ public class ResourceAccessor {
 
     public void beacon(OperationsStore.Entry object) {
         radio.broadcast("OBJECT:" + object.id(), packet(object), object.version());
+        if (object.data().path("type").asText().equals("LIFELINE"))
+            Lifelines.view(object.id(), object.data()).forEach((key,value) -> radio.federate("OBJECT:" + object.id(),
+                new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralLifelineReport(object.id(), key, value), object.version()));
     }
 
     @Transactional
@@ -199,7 +226,7 @@ public class ResourceAccessor {
                     var type = com.kc1vmz.netcentral.aprsobject.enums.ObjectType
                             .valueOf(object.data().path("type").asText());
                     var report = new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralObjectAnnounceReport(
-                            object.id(), switch (type) { case EOC -> "EO"; case SHELTER -> "SH"; case MEDICAL -> "MC"; case RESOURCE -> "GN"; case NETMGR -> "NM"; default -> "UK"; }, object.id(),
+                            object.id(), switch (type) { case EOC -> "EO"; case SHELTER -> "SH"; case MEDICAL -> "MC"; case RESOURCE -> "GN"; case LIFELINE -> "LF"; case NETMGR -> "NM"; default -> "UK"; }, object.id(),
                             object.data().path("comment").asText().replace(':', ' '), type);
                     radio.federate("OBJECT:" + object.id(), report, object.version());
                 }
@@ -253,23 +280,29 @@ public class ResourceAccessor {
         if (object.data().path("type").asText().equals("NETMGR") && !message.startsWith("?")) return;
         if (p.source().equalsIgnoreCase(target) || message.matches("(?i)(ack|rej)[A-Za-z0-9]{1,5}"))
             return;
-        var number = java.util.regex.Pattern.compile("\\{([A-Za-z0-9]{1,5})$").matcher(raw);
-        if (number.find())
-            reply(target, p.source(), "ack" + number.group(1), event);
+        String number = AprsMessageProtocol.parse(raw).number();
+        if (number != null)
+            reply(target, p.source(), "ack" + number, event);
         if (message.isEmpty()) return;
         String query = message.toUpperCase(Locale.ROOT);
         String type = object.data().path("type").asText();
         if (message.startsWith("?")) {
-            String commands = type.equals("NETMGR") ? "CMD:?+(CMD,INFO,APRSP,NCOT,H,L,C,CP,S)" : type.equals("RESOURCE")
+            String commands = type.equals("NETMGR") ? "CMD:?+(CMD,INFO,APRSP,NCOT,H,L,C,CP,S)" : Set.of("RESOURCE", "LIFELINE").contains(type)
                     ? "CMD:?+(CMD,INFO,APRSP,NCOT,NCGRI,NCGRV)"
                     : type.equals("EOC") ? "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI,NCPES,NCPEM)"
                     : type.equals("SHELTER") ? "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI,NCPSS,NCPSC,NCPSF,NCPSM,NCPSW)"
                     : "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI)";
+            if (Lifelines.supported(type)) commands = commands.replace(")", ",LIFELINE)");
             switch (query) {
+                case "?LIFELINE" -> {
+                    var fields = Lifelines.view(target, object.data());
+                    if (fields.isEmpty()) reply(target, p.source(), "No lifeline information", event);
+                    else fields.forEach((k,v) -> reply(target, p.source(), "LIFELINE:" + k + "=" + v, event));
+                }
                 case "?CMD" -> reply(target, p.source(), commands, event);
                 case "?INFO" -> {
                     reply(target, p.source(), commands, event);
-                    reply(target, p.source(), (type.equals("RESOURCE") ? "NCGRI:" : "NCPI:")
+                    reply(target, p.source(), (Set.of("RESOURCE", "LIFELINE").contains(type) ? "NCGRI:" : "NCPI:")
                             + target + "," + object.data().path("comment").asText(), event);
                 }
                 case "?NCOT" -> reply(target, p.source(), "NCOT:" + type, event);
@@ -299,7 +332,7 @@ public class ResourceAccessor {
         } else if (message.contains("=")) {
             // Legacy general resources are writable when no object security rules exist.
             // Once rules exist, only matching allowed stations may update values.
-            if (!policy.permits(target, p.source(), type.equals("RESOURCE"))) {
+            if (!policy.permits(target, p.source(), Set.of("RESOURCE", "LIFELINE").contains(type))) {
                 reply(target, p.source(), "Bad or unauthorized message.", event);
                 return;
             }
@@ -313,12 +346,22 @@ public class ResourceAccessor {
             }
             Map<String, String> values = new TreeMap<>();
             object.data().path("keyValues").properties().forEach(e -> values.put(e.getKey(), e.getValue().asText()));
-            if (pair[1].isBlank()) values.remove(pair[0].strip());
-            else values.put(pair[0].strip(), pair[1].strip());
-            valuesInternal(object, values);
+            String key = Lifelines.supported(type) ? Lifelines.key(pair[0]) : pair[0].strip();
+            if ((type.equals("LIFELINE") && Set.of("name", "type", "component").contains(key))
+                    || (Lifelines.derived(type) && Lifelines.reserved(key))) {
+                reply(target, p.source(), "Lifeline " + key + " is read-only by radio", event);
+                return;
+            }
+            if (pair[1].isBlank() && !(type.equals("LIFELINE") && key.equals("ETAG"))) values.remove(key);
+            else values.put(key, pair[1].strip());
+            try { valuesInternal(object, values); }
+            catch (org.springframework.web.server.ResponseStatusException invalid) {
+                reply(target, p.source(), invalid.getReason(), event);
+                return;
+            }
             reply(target, p.source(), "Update message accepted", event);
-        } else if (type.equals("RESOURCE")) {
-            var value = object.data().path("keyValues").get(message);
+        } else if (Set.of("RESOURCE", "LIFELINE").contains(type)) {
+            var value = object.data().path("keyValues").get(type.equals("LIFELINE") ? Lifelines.key(message) : message);
             reply(target, p.source(), value == null ? message + " not found" : message + "=" + value.asText(), event);
         }
         // Priority report submissions are processed by ReportAccessor.

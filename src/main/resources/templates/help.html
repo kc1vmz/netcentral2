@@ -25,6 +25,11 @@
 <details class="panel radio-command-section"><summary><h3>Net Manager radio commands</h3></summary><div th:replace="~{fragments/radio-commands :: manager}"></div></details>
 <details class="panel radio-command-section"><summary><h3>Priority object radio commands</h3></summary><div th:replace="~{fragments/radio-commands :: priority}"></div></details>
 <details class="panel radio-command-section"><summary><h3>General resource object radio commands</h3></summary><div th:replace="~{fragments/radio-commands :: resources}"></div></details>
+<details class="panel radio-command-section" id="lifeline-commands"><summary><h3>Community Lifeline radio commands</h3></summary>
+<p>Address commands to the object's callsign. <code>?LIFELINE</code> returns name, status, lifeline (type), component and ETA to Green. Shelter, EOC and Medical objects also answer this query with a read-only classification, unknown (GY) status and blank ETAG.</p>
+<p>For FEMA Community Lifeline objects, use <code>R</code> or <code>?NCGRV</code> to list values, or send a key to query that value. Set status using <code>status=RD</code>, <code>status=YL</code>, <code>status=GN</code>, <code>status=BL</code> or <code>status=GY</code>. Set the ETA with <code>ETAG=20261201 14:30</code> (local time), or clear it with <code>ETAG=</code>. ETAG does not change status automatically.</p>
+<p>Custom values use <code>KEY=VALUE</code>; <code>KEY=</code> removes a custom value. The five required keys cannot be removed. Name, lifeline and component may only be edited through the web interface or authenticated API. Object security rules apply to radio updates.</p>
+</details>
 <details class="panel radio-command-section"><summary><h3>Generic APRS object commands (sourced by Net Central)</h3></summary><div th:replace="~{fragments/radio-commands :: generic}"></div></details>
 </section>
 <section class="panel"><h2>REST API</h2><p><a th:href="@{/swagger-ui.html}" target="_blank" rel="noopener">Interactive API documentation (Swagger UI)</a></p><p>Sign in to browse endpoints and try requests using your current permissions.</p></section>

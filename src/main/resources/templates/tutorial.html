@@ -19,7 +19,8 @@
 <th:block th:if="${tutorial.slug == 'create-general-object'}" th:insert="~{tutorials/create-general-object :: content}"></th:block>
 <th:block th:if="${tutorial.slug == 'check-in-net'}" th:insert="~{tutorials/check-in-net :: content}"></th:block>
 <th:block th:if="${tutorial.slug == 'operate-net'}" th:insert="~{tutorials/operate-net :: content}"></th:block>
-<section class="panel" th:unless="${tutorial.slug == 'configure-radio' or tutorial.slug == 'configure-internet' or tutorial.slug == 'create-net' or tutorial.slug == 'schedule-net' or tutorial.slug == 'net-messages' or tutorial.slug == 'net-questions-and-answers' or tutorial.slug == 'secure-net' or tutorial.slug == 'create-priority-object' or tutorial.slug == 'create-generic-object' or tutorial.slug == 'winlink-messages' or tutorial.slug == 'nts-radiograms' or tutorial.slug == 'create-general-object' or tutorial.slug == 'check-in-net' or tutorial.slug == 'operate-net'}"><p>This tutorial is coming soon.</p></section>
+<th:block th:if="${tutorial.slug == 'create-lifeline-object'}" th:insert="~{tutorials/create-lifeline-object :: content}"></th:block>
+<section class="panel" th:unless="${tutorial.slug == 'configure-radio' or tutorial.slug == 'configure-internet' or tutorial.slug == 'create-net' or tutorial.slug == 'schedule-net' or tutorial.slug == 'net-messages' or tutorial.slug == 'net-questions-and-answers' or tutorial.slug == 'secure-net' or tutorial.slug == 'create-priority-object' or tutorial.slug == 'create-generic-object' or tutorial.slug == 'winlink-messages' or tutorial.slug == 'nts-radiograms' or tutorial.slug == 'create-general-object' or tutorial.slug == 'check-in-net' or tutorial.slug == 'operate-net' or tutorial.slug == 'create-lifeline-object'}"><p>This tutorial is coming soon.</p></section>
 </main>
 </body>
 </html>

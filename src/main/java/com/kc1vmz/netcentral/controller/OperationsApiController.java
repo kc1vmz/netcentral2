@@ -188,6 +188,20 @@ public class OperationsApiController {
         return objects.get(id);
     }
 
+    @GetMapping("/lifelines/catalog")
+    public Object lifelineCatalog() {
+        store.authenticated();
+        return Map.of("lifelines", Lifelines.CATALOG, "statuses", Lifelines.STATUSES);
+    }
+
+    @GetMapping("/APRSObjects/{id}/lifeline")
+    public Object lifeline(@PathVariable String id) {
+        var object = objects.get(id);
+        if (!Lifelines.supported(object.data().path("type").asText()))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No lifeline information for this object");
+        return Lifelines.view(id, object.data());
+    }
+
     @GetMapping("/APRSObjects/{id}/routing")
     public Object route(@PathVariable String id) {
         return objects.route(id);

@@ -89,6 +89,8 @@ public class OperationsPageController {
         model.addAttribute("route", null);
         model.addAttribute("instances", communications.routeChoices());
         model.addAttribute("mapSettings", nets.map());
+        model.addAttribute("lifelineCatalog", Lifelines.CATALOG);
+        model.addAttribute("lifelineStatuses", Lifelines.STATUSES);
         return "object-edit";
     }
 
@@ -100,6 +102,8 @@ public class OperationsPageController {
         model.addAttribute("route", objects.route(id));
         model.addAttribute("instances", communications.routeChoices());
         model.addAttribute("mapSettings", nets.map());
+        model.addAttribute("lifelineCatalog", Lifelines.CATALOG);
+        model.addAttribute("lifelineStatuses", Lifelines.STATUSES);
         return "object-edit";
     }
 
@@ -107,6 +111,9 @@ public class OperationsPageController {
     public String object(@PathVariable String id, Model model) {
         var object = objects.get(id);
         model.addAttribute("object", object);
+        model.addAttribute("lifeline", Lifelines.view(id, object.data()));
+        model.addAttribute("lifelineKeys", Lifelines.KEYS);
+        model.addAttribute("lifelineStatuses", Lifelines.STATUSES);
         model.addAttribute("symbol", AprsSymbols.code(object.data()));
         model.addAttribute("symbolDescription", AprsSymbols.describe(AprsSymbols.code(object.data())));
         model.addAttribute("canManage", object.kind().equals("OBJECT") && store.manages(object));
@@ -183,7 +190,7 @@ public class OperationsPageController {
     private void objectSecurity(String id, Model model) {
         var resource = store.find("OBJECT", id);
         if (resource == null) resource = store.find("OBSERVED_OBJECT", id);
-        boolean visible = resource != null && Set.of("RESOURCE", "SHELTER", "EOC")
+        boolean visible = resource != null && Set.of("RESOURCE", "SHELTER", "EOC", "LIFELINE")
                 .contains(resource.data().path("type").asText());
         model.addAttribute("showObjectSecurity", visible);
         model.addAttribute("acls", visible ? policy.acl(id) : List.of());
@@ -200,6 +207,10 @@ public class OperationsPageController {
         } catch (NumberFormatException invalid) {
             throw OperationsStore.bad("Valid decimal latitude and longitude required");
         }
+        if (fields.getOrDefault("type", "").equals("LIFELINE")) {
+            ObjectNode values = input.putObject("keyValues");
+            for (String key : Lifelines.KEYS) values.put(key, fields.getOrDefault("lifeline_" + key, ""));
+        }
         input.put("alive", fields.containsKey("alive"));
         input.put("routingVersion", Long.parseLong(fields.getOrDefault("routingVersion", "-1")));
         input.set("communicationInstanceIds",
@@ -211,9 +222,10 @@ public class OperationsPageController {
     }
 
     @PostMapping("/objects/{id}/values")
-    public String value(@PathVariable String id, @RequestParam String key, @RequestParam String value,
+    public String value(@PathVariable String id, @RequestParam String key, @RequestParam(defaultValue = "") String value,
             @RequestParam long version, @RequestParam(defaultValue = "false") boolean remove) {
         var old = objects.get(id);
+        if (Lifelines.supported(old.data().path("type").asText())) key = Lifelines.key(key);
         Map<String, String> values = new TreeMap<>();
         old.data().path("keyValues").properties().forEach(e -> values.put(e.getKey(), e.getValue().asText()));
         if (remove)

@@ -28,6 +28,7 @@ public class HelpPageController {
             new TutorialGroup("Objects", List.of(
                     new Tutorial("create-priority-object", "Creating a priority object"),
                     new Tutorial("create-general-object", "Creating a general resource object"),
+                    new Tutorial("create-lifeline-object", "Creating a FEMA Lifeline object"),
                     new Tutorial("create-generic-object", "Creating a generic APRS object"))),
             new TutorialGroup("Tools", List.of(
                     new Tutorial("winlink-messages", "Sending messages to Winlink"),

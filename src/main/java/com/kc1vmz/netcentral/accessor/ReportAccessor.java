@@ -35,6 +35,7 @@ public class ReportAccessor {
             Map.entry("netMessage", APRSNetCentralNetMessageReport.class),
             Map.entry("netQuestion", APRSNetCentralNetQuestionReport.class),
             Map.entry("netAnswer", APRSNetCentralNetQuestionAnswerReport.class),
+            Map.entry("lifelineValue", APRSNetCentralLifelineReport.class),
             Map.entry("objectAnnounce", APRSNetCentralObjectAnnounceReport.class));
     private final OperationsStore store;
     private final RadioDispatch radio;
@@ -204,7 +205,7 @@ public class ReportAccessor {
             managed = object;
             if (p.source().equalsIgnoreCase(target) || wire.startsWith("?") || wire.equalsIgnoreCase("R")
                     || wire.contains("=") || wire.matches("(?i)(ack|rej)[A-Za-z0-9]{1,5}")
-                    || Set.of("RESOURCE", "NETMGR").contains(object.data().path("type").asText())) return;
+                    || Set.of("RESOURCE", "LIFELINE", "NETMGR").contains(object.data().path("type").asText())) return;
             if (!policy.permits(target, p.source(), false)) {
                 radio.message("OBJECT:" + target, target, p.source(), "Bad or unauthorized message.", event.received().instanceId());
                 return;
@@ -282,6 +283,16 @@ public class ReportAccessor {
                     object.set("types", store.mapper().valueToTree(policy.classifyObject(object)));
                 store.saveInternal("OBSERVED_OBJECT", target, "", object);
                 }
+            }
+            if (report instanceof APRSNetCentralLifelineReport lifeline) {
+                var old = store.find("OBSERVED_OBJECT", target);
+                ObjectNode object = old == null ? store.mapper().createObjectNode() : old.data().deepCopy();
+                object.put("callsign", target); object.put("remote", true); object.put("type", "LIFELINE");
+                object.put("lastHeard", event.received().time().toString());
+                ObjectNode values = object.path("keyValues").isObject() ? (ObjectNode)object.path("keyValues") : object.putObject("keyValues");
+                values.put(lifeline.getKey(), lifeline.getValue());
+                object.set("types", store.mapper().valueToTree(policy.classifyObject(object)));
+                store.saveInternal("OBSERVED_OBJECT", target, "", object);
             }
             if (report instanceof APRSNetCentralObjectAnnounceReport announcement) {
                 var old = store.find("OBSERVED_OBJECT", target);

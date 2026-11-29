@@ -259,13 +259,17 @@ class LiveViewWorkflowTest {
                     .doesNotContain("href=\"/login\"", "href=\"/register\"");
             for (String slug : List.of("configure-radio", "configure-internet", "create-net", "schedule-net",
                     "net-messages", "net-questions-and-answers", "secure-net", "check-in-net", "operate-net", "create-priority-object",
-                    "create-general-object", "create-generic-object", "winlink-messages", "nts-radiograms")) {
+                    "create-general-object", "create-lifeline-object", "create-generic-object", "winlink-messages", "nts-radiograms")) {
                 var tutorial = b.get("/help/tutorials/" + slug);
                 assertThat(tutorial.statusCode()).isEqualTo(200);
                 assertThat(tutorial.body()).contains(
                         "href=\"/profile\"", "id=\"logout-form\"", "data-system-administrator=\"true\"")
                         .doesNotContain("href=\"/login\"", "href=\"/register\"", "Back to Tutorials");
-                if (slug.equals("configure-radio")) {
+                if (slug.equals("create-lifeline-object")) {
+                    assertThat(tutorial.body()).contains("Creating a FEMA Lifeline object", "Description of task", "Prerequisites",
+                            "Steps to accomplish", "Verifying success", "Additional considerations", "ETAG", "/help#lifeline-commands")
+                            .doesNotContain("This tutorial is coming soon.");
+                } else if (slug.equals("configure-radio")) {
                     assertThat(tutorial.body()).contains("Description of task", "Prerequisites", "Steps to accomplish",
                             "Verifying success", "Additional considerations", "KISS Serial", "TNC2 TCP", "Kenwood Serial")
                             .doesNotContain("This tutorial is coming soon.");

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"><body><th:block th:fragment="content">
+<section class="panel"><h2>Description of task</h2>
+<p>Create a FEMA Community Lifeline object to advertise a resource's location and operational status over APRS. For example, a water facility can identify its lifeline as Water Systems, its component as Potable Water Infrastructure, and its estimated time to return to green status.</p>
+<p>This managed object maintains five required resource values: name, status, type (the FEMA lifeline), component, and ETAG (ETA to Green). It also supports additional named values like a Net Central General Resource.</p></section>
+<section class="panel"><h2>Prerequisites</h2><ul>
+<li>Sign in to Net Central. The account creating the object or an authorized administrator can manage it afterward.</li>
+<li>Choose an available object callsign and know the resource's latitude and longitude. Avoid callsigns already used by managed objects or running nets.</li>
+<li>Prepare a resource name of up to 40 printable APRS characters. This descriptive name is separate from the object's callsign.</li>
+<li>Identify the appropriate lifeline, component, and current operational status. If applicable, obtain an ETA to Green; it may be left blank.</li>
+<li>Have an administrator configure and verify the intended connections on <a th:href="@{/communications}">Communications</a>. To transmit, a connection must be active, connected, and allow transmission.</li>
+<li>Have an administrator review <a th:href="@{/setup/radio(section='access')}">Settings → Object security</a> before allowing radio updates. Without object security rules, lifeline objects accept radio value updates from stations that can reach them.</li>
+</ul></section>
+<section class="panel"><h2>Steps to accomplish</h2><ol>
+<li><p>Open <a th:href="@{/explorer}">Explorer</a> and select <strong>Create object</strong>.</p></li>
+<li><p>Enter the object's <strong>Callsign</strong>. In <strong>Type</strong>, select <strong>FEMA Community Lifeline</strong>. The Community Lifeline fields appear above Object location.</p></li>
+<li><p>Enter the <strong>Resource name</strong> and select <strong>Status</strong>. Gray — Unknown (GY) is the default. The other choices are Red — Significant impact (RD), Yellow — Moderate impact (YL), Green — Minimal impact (GN), and Blue — Administrative (BL). Choose the status that describes this resource.</p></li>
+<li><p>Select a <strong>Lifeline</strong>, then select one of its available <strong>Component</strong> values. Changing the lifeline updates the component choices; select a component appropriate to the new lifeline.</p></li>
+<li><p>Enter <strong>ETA to Green (local time, optional)</strong> if known. Use <code>YYYYMMDD HH:MM</code> with a 24-hour clock, for example <code>20261201 14:30</code>. Leave it blank when the ETA is unknown or not applicable.</p></li>
+<li><p>Set <strong>Object location</strong>. Select <strong>Manual entry</strong> and enter decimal-degree latitude and longitude, using negative values for south and west. Alternatively, select <strong>Use map</strong>, click the location, and drag the marker to adjust it. Both coordinates are required.</p></li>
+<li><p>Review the suggested <strong>APRS symbol</strong>. Net Central suggests a symbol for the selected lifeline and component; use the symbol picker to change it if needed. An optional <strong>Comment</strong> can provide additional information, but the lifeline beacon uses the resource name, status, and applicable ETAG instead of this comment.</p></li>
+<li><p>Leave <strong>Active (send periodic beacons)</strong> checked to advertise the object. In <strong>Communications</strong>, keep <strong>All eligible instances, including future ones</strong>, or choose <strong>Selected instances</strong> and select the intended connections. Selecting no instances transmits nowhere.</p></li>
+<li><p>Review the form, select <strong>Create</strong>, and confirm the creation dialog. To abandon the form, select <strong>Cancel</strong> and confirm discarding changes.</p></li>
+<li><p>On Object Details, review the <strong>Community Lifeline</strong> section. To change its fields later, select <strong>Update</strong> in that section or <strong>Edit</strong> at the top of the page, make your changes, and confirm the update.</p></li>
+<li><p>For additional information, use <strong>Add</strong> in <strong>Resource values</strong> to create a custom pair, such as CAPACITY and 20, then confirm. Adding the same custom name replaces its value. Use its <strong>Remove</strong> button and confirm to delete a custom pair. The five required keys cannot be removed.</p></li>
+</ol>
+<p>For radio queries and updates, see <a th:href="@{/help#lifeline-commands}">Help → Community Lifeline radio commands</a>. Address messages to the object's callsign. Radio can update status, ETAG, and custom values; it cannot change the name, lifeline, or component.</p></section>
+<section class="panel"><h2>Verifying success</h2><ol>
+<li>Confirm Object Details shows the intended callsign, location, active state, and APRS symbol. Check the resource name, operational status, lifeline, component, and ETA to Green in the Community Lifeline section.</li>
+<li>Reload the page and verify the values remain saved. Confirm any custom values appear in Resource values.</li>
+<li>In Explorer, select <strong>FEMA Community Lifelines</strong>, find the object, and verify its map position. Select <strong>View details</strong> to reopen it.</li>
+<li>From an eligible APRS connection, request the object's lifeline information using the <a th:href="@{/help#lifeline-commands}">radio command reference</a> and verify the returned fields. Test updates only with accurate information from an authorized station, then reload the details page to verify the result.</li>
+<li>Verify beacon reception using another APRS client or receiver. The object identity contains the callsign; the beacon comment contains the resource name and status. A nonblank ETAG appears only for red or yellow status. A successful local save alone does not confirm remote reception.</li>
+</ol></section>
+<section class="panel"><h2>Additional considerations</h2><ul>
+<li><strong>Create a new object:</strong> Existing general resources and other object types cannot be converted to a FEMA Community Lifeline. A lifeline object's type and callsign cannot be changed after creation.</li>
+<li><strong>Required fields:</strong> Name, status, lifeline, component, and ETAG always remain present. ETAG may be blank. Lifeline and component must be a valid combination.</li>
+<li><strong>Two kinds of status:</strong> The Active checkbox controls periodic beaconing. The lifeline status describes operational impact. Changing one does not change the other.</li>
+<li><strong>ETA behavior:</strong> ETAG is stored as local time without timezone conversion. Coordinate the time convention with receiving operators. Reaching the ETA does not automatically change status. A stored ETA is retained when status becomes green, blue, or gray, but is omitted from those beacons.</li>
+<li><strong>Radio authorization:</strong> Object security governs radio writes independently of web account permissions. Name, lifeline, and component remain protected from radio changes even for an authorized station.</li>
+<li><strong>Symbols:</strong> Suggested APRS symbols are Net Central choices and may be overridden. Review the symbol when changing the lifeline or component; an existing custom selection is preserved.</li>
+<li><strong>Priority objects:</strong> Shelter, EOC, and Medical objects also provide read-only lifeline information. Their lifeline status is Unknown and ETAG is blank; their operational reports do not automatically determine lifeline status. Use a dedicated FEMA Community Lifeline object when you need to maintain these fields.</li>
+<li><strong>Beaconing and federation:</strong> Settings → Announcements controls the beacon interval. When federation is enabled, upgraded Net Central peers can exchange lifeline information through the configured connections.</li>
+<li><strong>Withdrawal:</strong> For an active object you manage, <strong>Withdraw object</strong> confirms the operation, sends a best-effort withdrawal, and deletes the object and its associated data. This permits callsign reuse; it does not archive the object or confirm that remote stations received the withdrawal.</li>
+</ul></section>
+</th:block></body></html>

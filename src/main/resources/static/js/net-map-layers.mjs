@@ -2,7 +2,7 @@ import {showUncertainty} from './position-uncertainty.mjs';
 import {connectLive, preferences} from './live-client.mjs';
 
 const infrastructureTypes = new Set(['IGATE', 'DIGIPEATER', 'BBS', 'REPEATER', 'WEATHER', 'DSTAR']);
-const objectTypes = new Set(['EOC', 'SHELTER', 'MEDICAL', 'RESOURCE']);
+const objectTypes = new Set(['EOC', 'SHELTER', 'MEDICAL', 'RESOURCE', 'LIFELINE']);
 
 export function netMapResources(resources, infrastructure, objects) {
   return resources.filter(item => {

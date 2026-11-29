@@ -48,7 +48,7 @@ public class FederationDiscovery {
         if (wire.length() < 11 || wire.charAt(0) != ':' || wire.charAt(10) != ':') return;
         String body = wire.substring(11).replaceFirst("\\{[A-Za-z0-9]{1,5}$", "").strip();
         if (!body.startsWith("NCOT:") && !body.startsWith("NCPI:") && !body.startsWith("NCGRI:")
-                && !body.startsWith("NCNTI:") && !body.startsWith("NCGRV:") && !body.startsWith("NCNTP:")) return;
+                && !body.startsWith("LIFELINE:") && !body.startsWith("NCNTI:") && !body.startsWith("NCGRV:") && !body.startsWith("NCNTP:")) return;
         store.lock();
         if (local(packet.source())) return;
         var old = store.find("OBSERVED_OBJECT", packet.source());
@@ -58,15 +58,17 @@ public class FederationDiscovery {
         data.put("callsign", packet.source());data.put("remote", true);
         if (body.startsWith("NCOT:")) {
             String type = body.substring(5).strip();
-            if (!Set.of("NET", "RESOURCE", "EOC", "SHELTER", "MEDICAL", "NETMGR", "STANDARD", "UNKNOWN").contains(type)) return;
+            if (!Set.of("NET", "RESOURCE", "LIFELINE", "EOC", "SHELTER", "MEDICAL", "NETMGR", "STANDARD", "UNKNOWN").contains(type)) return;
             data.put("type", type);
+            if (type.equals("LIFELINE") && store.enabled("federationInterrogateEnabled") && !store.setting("federationCallsign").isBlank())
+                radio.message("DEFAULT", store.setting("federationCallsign"), packet.source(), "?NCGRV", event.received().instanceId());
             if (store.enabled("federationInterrogateEnabled") && !store.setting("federationCallsign").isBlank()
                     && (old == null || !old.data().path("type").asText().equals(type))) {
                 String query = type.equals("NET") ? "?NCNTI" : type.equals("RESOURCE") ? "?NCGRI" : "?NCPI";
                 radio.message("DEFAULT", store.setting("federationCallsign"), packet.source(), query, event.received().instanceId());
             }
-        } else if (body.startsWith("NCGRV:")) {
-            String[] pair = body.substring(6).split("=", 2);
+        } else if (body.startsWith("NCGRV:") || (body.startsWith("LIFELINE:") && data.path("type").asText().equals("LIFELINE"))) {
+            String[] pair = body.substring(body.indexOf(':') + 1).split("=", 2);
             if (pair.length != 2 || pair[0].isBlank()) return;
             ObjectNode values = data.path("keyValues").isObject() ? (ObjectNode)data.path("keyValues") : data.putObject("keyValues");
             values.put(pair[0], pair[1]);

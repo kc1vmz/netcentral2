@@ -27,6 +27,115 @@ class OperationsWorkflowTest {
     Path directory;
 
     @Test
+    void lifelinesPersistValidateProtectRadioFieldsAndFederate() throws Exception {
+        try (var app = start()) {
+            var b = user(app, "lifeline-admin");
+            String instance = instance(b, "Radio");
+            app.getBean(CommunicationManager.class).reconcile();
+            await(() -> app.getBean(CommunicationManager.class).available(instance));
+            var transport = app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports.get(instance);
+            ok(b,b.send("PUT","/api/v1/configurations",Map.of("federationEnabled","true","federationUserDefinedEnabled","true","federationMessagesEnabled","true")));
+            var values = new LinkedHashMap<String,String>(Map.of("name","Town Water", "type","Water Systems", "component","Potable Water Infrastructure"));
+            var body = object(instance); body.put("callsign","LIFE01"); body.put("type","LIFELINE"); body.put("keyValues",values);
+            var created = ok(b,b.send("POST","/api/v1/APRSObjects/requests",body));
+            var store = app.getBean(OperationsStore.class);
+            assertThat(get(b,"/api/v1/APRSObjects/LIFE01/lifeline").path("status").asText()).isEqualTo("GY");
+            assertThat(get(b,"/api/v1/lifelines/catalog").path("lifelines").size()).isEqualTo(8);
+            assertThat(b.get("/objects/new").body()).contains("FEMA Community Lifeline", "lifeline_ETAG");
+            var edit = b.get("/objects/LIFE01/edit");
+            assertThat(edit.statusCode()).withFailMessage(edit.body()).isEqualTo(200);
+            assertThat(edit.body()).contains("Town Water", "Potable Water Infrastructure");
+            var detail = b.get("/objects/LIFE01");
+            assertThat(detail.statusCode()).withFailMessage(detail.body()).isEqualTo(200);
+            assertThat(detail.body()).contains("Community Lifeline", "Object Security", "Town Water");
+            assertThat(b.send("DELETE","/api/v1/APRSObjects/LIFE01/keyValues?version="+created.path("version").asLong(),Map.of()).statusCode()).isEqualTo(400);
+            body.put("type","RESOURCE");
+            assertThat(b.send("PUT","/api/v1/APRSObjects/LIFE01?version="+created.path("version").asLong(),body).statusCode()).isEqualTo(400);
+            body.put("type","LIFELINE");
+            command(app,instance,"N1ABC","LIFE01","STATUS=yl{ll1");
+            await(() -> store.find("OBJECT","LIFE01").data().path("keyValues").path("status").asText().equals("YL"));
+            command(app,instance,"N1ABC","LIFE01","ETAG=20261201 14:30{ll2");
+            await(() -> store.find("OBJECT","LIFE01").data().path("keyValues").path("ETAG").asText().equals("20261201 14:30"));
+            assertThat(app.getBean(ResourceAccessor.class).packet(store.find("OBJECT","LIFE01")).information()).endsWith("Town Water YL ETAG=20261201 14:30");
+            command(app,instance,"N1ABC","LIFE01","ETAG=20260230 14:30{ll3");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().contains("ETAG must be blank")));
+            command(app,instance,"N1ABC","LIFE01","NAME=Other{ll4");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().contains("name is read-only")));
+            assertThat(store.find("OBJECT","LIFE01").data().path("keyValues").path("name").asText()).isEqualTo("Town Water");
+            command(app,instance,"N1ABC","LIFE01","status={ll5");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().contains("key cannot be removed: status")));
+            command(app,instance,"N1ABC","LIFE01","status=GN{ll6");
+            await(() -> store.find("OBJECT","LIFE01").data().path("keyValues").path("status").asText().equals("GN"));
+            assertThat(app.getBean(ResourceAccessor.class).packet(store.find("OBJECT","LIFE01")).information()).endsWith("Town Water GN");
+            assertThat(store.find("OBJECT","LIFE01").data().path("keyValues").path("ETAG").asText()).isEqualTo("20261201 14:30");
+            command(app,instance,"N1ABC","LIFE01","ETAG={ll7");
+            await(() -> store.find("OBJECT","LIFE01").data().path("keyValues").path("ETAG").asText().isEmpty());
+            command(app,instance,"N1ABC","LIFE01","BEDS=12{ll8");
+            await(() -> store.find("OBJECT","LIFE01").data().path("keyValues").path("BEDS").asText().equals("12"));
+            // Both ordinary IDs and reply-ACK-capable suffixes acknowledge the incoming ID.
+            for (String suffix : List.of("14}", "15}AB", "16")) {
+                command(app,instance,"KC1VMZ-13","LIFE01","?lifeline{"+suffix);
+                String ack=":KC1VMZ-13:ack"+suffix.substring(0,2);
+                await(() -> transport.sent.stream().anyMatch(p -> p.source().equals("LIFE01") && p.information().equals(ack)));
+            }
+            command(app,instance,"N1ABC","LIFE01","?LIFELINE{ll9");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().contains("LIFELINE:component=Potable Water Infrastructure")));
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().equals("{ZNLFVRstatus=GN")));
+            packet(app,instance,"RMT001","{ZNLFVRname=Remote Water");
+            packet(app,instance,"RMT001","{ZNLFVRstatus=YL");
+            await(() -> store.find("OBSERVED_OBJECT","RMT001") != null && store.find("OBSERVED_OBJECT","RMT001").data().path("keyValues").path("status").asText().equals("YL"));
+            assertThat(store.find("OBSERVED_OBJECT","RMT001").data().path("type").asText()).isEqualTo("LIFELINE");
+            ok(b,b.send("POST","/api/v1/accessControlLists/LIFE01",Map.of("type","STATION","callsignChecked","N1ABC","allowed",true)));
+            command(app,instance,"N2ABC","LIFE01","status=RD{lla");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().equals(":N2ABC    :Bad or unauthorized message.")));
+            assertThat(store.find("OBJECT","LIFE01").data().path("keyValues").path("status").asText()).isEqualTo("GN");
+        }
+        try (var app = start()) {
+            var b = user(app,"lifeline-admin");
+            assertThat(get(b,"/api/v1/APRSObjects/LIFE01/lifeline").path("status").asText()).isEqualTo("GN");
+            assertThat(get(b,"/api/v1/APRSObjects/LIFE01/keyValues").path("BEDS").asText()).isEqualTo("12");
+        }
+    }
+
+    @Test
+    void priorityObjectsExposeReadOnlyLifelinesAndWebFormCreatesNewLifelines() throws Exception {
+        try (var app = start()) {
+            var b = user(app,"derived-admin");
+            String instance = instance(b,"Radio");
+            app.getBean(CommunicationManager.class).reconcile();
+            await(() -> app.getBean(CommunicationManager.class).available(instance));
+            var transport = app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports.get(instance);
+            for (var type : List.of("EOC","SHELTER","MEDICAL")) {
+                var body = object(instance); body.put("callsign",type.substring(0,3)+"1"); body.put("type",type);
+                var created = ok(b,b.send("POST","/api/v1/APRSObjects/requests",body));
+                var view = get(b,"/api/v1/APRSObjects/"+type.substring(0,3)+"1/lifeline");
+                assertThat(view.path("status").asText()).isEqualTo("GY");
+                assertThat(view.path("ETAG").asText()).isEmpty();
+                assertThat(view.path("component").asText()).isEqualTo(switch(type) {case "EOC" -> "Community Safety"; case "MEDICAL" -> "Medical Care"; default -> "Shelter";});
+                assertThat(b.send("PUT","/api/v1/APRSObjects/"+type.substring(0,3)+"1/keyValues?version="+created.path("version").asLong(),Map.of("STATUS","RD")).statusCode()).isEqualTo(400);
+                body.put("type","LIFELINE");
+                assertThat(b.send("PUT","/api/v1/APRSObjects/"+type.substring(0,3)+"1?version="+created.path("version").asLong(),body).statusCode()).isEqualTo(400);
+                var page=b.get("/objects/"+type.substring(0,3)+"1");
+                assertThat(page.statusCode()).withFailMessage(page.body()).isEqualTo(200);
+                assertThat(page.body()).contains("Read-only lifeline classification");
+                String call=type.substring(0,3)+"1";
+                command(app,instance,"N1ABC",call,"?LIFELINE{dr1");
+                await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call) && p.information().equals(":N1ABC    :LIFELINE:status=GY")));
+                ok(b,b.send("POST","/api/v1/accessControlLists/"+call,Map.of("type","STATION","callsignChecked","N1ABC","allowed",true)));
+                command(app,instance,"N1ABC",call,"STATUS=RD{dr2");
+                await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call) && p.information().contains("status is read-only by radio")));
+            }
+            var response=b.raw("POST","/objects/save", "id=&version=-1&callsign=WEBLIF&type=LIFELINE&lat=42&lon=-71&alive=true&communicationMode=ALL&lifeline_name=Web+Water&lifeline_status=GY&lifeline_type=Water+Systems&lifeline_component=Wastewater+Management&lifeline_ETAG=", "application/x-www-form-urlencoded",b.csrf());
+            assertThat(response.statusCode()).withFailMessage(response.body()).isEqualTo(302);
+            assertThat(get(b,"/api/v1/APRSObjects/WEBLIF/lifeline").path("name").asText()).isEqualTo("Web Water");
+            assertThat(b.raw("POST","/objects/WEBLIF/values","key=BEDS&value=12&version=0","application/x-www-form-urlencoded",b.csrf()).statusCode()).isEqualTo(302);
+            assertThat(b.raw("POST","/objects/WEBLIF/values","key=BEDS&remove=true&version=1","application/x-www-form-urlencoded",b.csrf()).statusCode()).isEqualTo(302);
+            assertThat(get(b,"/api/v1/APRSObjects/WEBLIF/keyValues").has("BEDS")).isFalse();
+            assertThat(b.raw("POST","/objects/WEBLIF/values","key=ETAG&remove=true&version=2","application/x-www-form-urlencoded",b.csrf()).statusCode()).isEqualTo(400);
+        }
+    }
+
+    @Test
     void kenwoodConfigurationExplicitCommandsAndMycallAcknowledgments() throws Exception {
         try(var app=start()) {
             var b=user(app,"kenwood-admin");
@@ -1062,20 +1171,26 @@ class OperationsWorkflowTest {
                 var body = object(instance);
                 body.put("callsign", call);body.put("type", type);body.put("comment", "Emergency coordination");
                 ok(b, b.send("POST", "/api/v1/APRSObjects/requests", body));
-                String commands = type.equals("EOC") ? "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI,NCPES,NCPEM)"
-                    : "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI,NCPSS,NCPSC,NCPSF,NCPSM,NCPSW)";
+                String commands = type.equals("EOC") ? "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI,NCPES,NCPEM,LIFELINE)"
+                    : "CMD:?+(CMD,INFO,APRSP,NCOT,NCPI,NCPSS,NCPSC,NCPSF,NCPSM,NCPSW,LIFELINE)";
                 String description = "NCPI:" + call + ",Emergency coordination";
                 command(app, instance, "N1CMD", call, "?cmd{c1");
                 command(app, instance, "N1PI", call, "?ncpi{p1");
                 command(app, instance, "N1INFO", call, "?info{i1");
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
                     && p.information().equals(":N1INFO   :" + description)));
+                var expectedCmd = new ArrayList<String>(List.of(":N1CMD    :ackc1"));
+                var expectedInfo = new ArrayList<String>(List.of(":N1INFO   :acki1", ":N1INFO   :" + description));
+                for (int offset=0; offset<commands.length(); offset+=67) {
+                    String part=commands.substring(offset,Math.min(offset+67,commands.length()));
+                    expectedCmd.add(":N1CMD    :"+part); expectedInfo.add(":N1INFO   :"+part);
+                }
                 assertThat(transport.sent.stream().filter(p -> p.source().equals(call) && p.information().startsWith(":N1CMD    :"))
-                    .map(Packet::information).toList()).containsExactlyInAnyOrder(":N1CMD    :ackc1", ":N1CMD    :" + commands);
+                    .map(Packet::information).toList()).containsExactlyInAnyOrderElementsOf(expectedCmd);
                 assertThat(transport.sent.stream().filter(p -> p.source().equals(call) && p.information().startsWith(":N1PI     :"))
                     .map(Packet::information).toList()).containsExactlyInAnyOrder(":N1PI     :ackp1", ":N1PI     :" + description);
                 assertThat(transport.sent.stream().filter(p -> p.source().equals(call) && p.information().startsWith(":N1INFO   :"))
-                    .map(Packet::information).toList()).containsExactlyInAnyOrder(":N1INFO   :acki1", ":N1INFO   :" + commands, ":N1INFO   :" + description);
+                    .map(Packet::information).toList()).containsExactlyInAnyOrderElementsOf(expectedInfo);
             }
         }
     }

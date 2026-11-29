@@ -54,6 +54,9 @@ public class APRSNetCentralObjectAnnounceReport extends APRSNetCentralReport {
         } else if (objectType.equals(ObjectType.RESOURCE)) {
             this.setReportObjectType(APRSNetCentralReportConstants.REPORT_OBJECT_TYPE_GENERAL_RESOURCE_OBJECT);
             this.setReportType(APRSNetCentralReportConstants.REPORT_TYPE_GENERAL_RESOURCE_OBJECT_ANNOUNCE);
+        } else if (objectType.equals(ObjectType.LIFELINE)) {
+            this.setReportObjectType("LF");
+            this.setReportType(APRSNetCentralReportConstants.REPORT_TYPE_GENERAL_RESOURCE_OBJECT_ANNOUNCE);
         } else if (objectType.equals(ObjectType.NETMGR)) {
             this.setReportObjectType(APRSNetCentralReportConstants.REPORT_OBJECT_TYPE_NETMGR_OBJECT);
             this.setReportType(APRSNetCentralReportConstants.REPORT_TYPE_NETMGR_OBJECT_ANNOUNCE);
@@ -118,6 +121,9 @@ public class APRSNetCentralObjectAnnounceReport extends APRSNetCentralReport {
                     isValid = true;
                     type = ObjectType.RESOURCE;
                 }
+            } else if (objectType.equalsIgnoreCase("LF") && reportType.equalsIgnoreCase(APRSNetCentralReportConstants.REPORT_TYPE_GENERAL_RESOURCE_OBJECT_ANNOUNCE)) {
+                isValid = true;
+                type = ObjectType.LIFELINE;
             } else if (objectType.equalsIgnoreCase(APRSNetCentralReportConstants.REPORT_OBJECT_TYPE_NETMGR_OBJECT)) {
                 if (reportType.equalsIgnoreCase(APRSNetCentralReportConstants.REPORT_TYPE_NETMGR_OBJECT_ANNOUNCE)) {
                     isValid = true;
