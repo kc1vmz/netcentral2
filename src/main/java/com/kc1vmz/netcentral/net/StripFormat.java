@@ -68,21 +68,43 @@ public final class StripFormat {
     }
     public static String answer(String definition, String identifier, String callsign, String answer) {
         var fields = definition(definition).fields();
+        if (answer == null || !answer.endsWith("//"))
+            throw invalid("Invalid strip. Send only values separated by / and end with //");
         String[] values = parts(answer);
-        if (values.length != fields.size()) throw invalid("Expected " + fields.size() + " strip fields");
+        if (values.length != fields.size())
+            throw invalid("Invalid strip. Expected " + fields.size() + (fields.size() == 1
+                    ? " value ending with //" : " values separated by / ending with //"));
         for (int i = 0; i < values.length; i++) {
             if (values[i].equals(" ")) continue;
             if (!valid(fields.get(i).mask(), values[i]))
-                throw invalid("Invalid field " + (i + 1) + ": " + fields.get(i).label());
+                throw invalid(fieldError(i + 1, fields.get(i)));
         }
         wire("A " + identifier + " " + answer);
         wire(identifier + " " + callsign + " " + answer);
         return answer;
     }
+    private static String fieldError(int number, Field field) {
+        String mask = field.mask();
+        String expected = switch (mask) {
+            case "Y,N" -> "Y or N";
+            case "X" -> "text";
+            default -> {
+                if (mask.matches("N+")) yield "1 to " + mask.length() + " digits";
+                if (mask.matches("A+")) yield mask.length() + " uppercase letters";
+                if (mask.contains("#")) yield "a number like " + mask.replace('#', '1');
+                yield "a valid " + mask;
+            }
+        };
+        String prefix = "Invalid field " + number;
+        String suffix = ". Expected " + expected + ".";
+        String detail = prefix + " (" + field.label() + ")" + suffix;
+        if (detail.length() <= 67) return detail;
+        return (prefix + suffix).length() <= 67 ? prefix + suffix : prefix + ". Check the requested format.";
+    }
     private static boolean valid(String mask, String value) {
         if (value.isBlank()) return false;
         if (mask.equals("X")) return true;
-        if (mask.equals("Y,N")) return value.matches("[YN]");
+        if (mask.equals("Y,N")) return value.matches("[YyNn]");
         if (mask.matches("N+")) return value.matches("[0-9]{1," + mask.length() + "}");
         if (mask.matches("A+")) return value.matches("[A-Z]{" + mask.length() + "}");
         if (mask.matches("-?#+(\\.#+)?")) {

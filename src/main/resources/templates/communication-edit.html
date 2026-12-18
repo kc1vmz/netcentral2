@@ -8,12 +8,18 @@
   <input type="hidden" name="id" th:value="${config.id}">
   <input type="hidden" name="version" th:value="${config.version}">
   <label>Transport <select name="type">
-    <option th:each="type : ${ {'APRS_IS','KISS_TCP','KISS_SERIAL','TNC2_TCP','TNC2_SERIAL','KENWOOD_SERIAL'} }" th:value="${type}" th:text="${type}" th:selected="${type == config.type}"></option>
+    <option th:each="type : ${ {'APRS_IS','KISS_TCP','KISS_SERIAL','NDJSON','TNC2_TCP','TNC2_SERIAL','KENWOOD_SERIAL'} }" th:value="${type}" th:text="${type}" th:selected="${type == config.type}"></option>
   </select></label>
   <input type="hidden" name="_enabled" value="on">
   <input type="hidden" name="_transmitEnabled" value="on">
   <label><input type="checkbox" name="enabled" value="true" th:checked="${config.enabled}"> Enable instance</label>
   <label><input type="checkbox" name="transmitEnabled" value="true" th:checked="${config.transmitEnabled}"> Allow transmission</label>
+  <fieldset><legend>NDJSON</legend>
+    <label>Server URL<input name="serverUrl" type="url" th:value="${config.serverUrl}" maxlength="255"></label>
+    <label>Source connection UUID<input name="sourceId" th:value="${config.sourceId}" maxlength="36"></label>
+    <label>Transmission key<input name="apiKey" type="password" autocomplete="new-password" maxlength="43"></label>
+    <p>A server-issued key and transmission enabled are required. Leave the key blank on edit to retain it. Use the Communications dialog to discover feeds. The server controls spacing; use HTTPS except on loopback.</p>
+  </fieldset>
   <fieldset><legend>TCP (APRS-IS or KISS TCP or TNC2 TCP)</legend>
     <label>Host <input name="host" th:value="${config.host}" maxlength="255"></label>
     <label>TCP port <input name="port" type="number" th:value="${config.port}" min="1" max="65535"></label>
@@ -32,6 +38,7 @@
     <p>Commands use a carriage-return terminator. Leave blank for a device already in KISS mode. TNC2 uses complete packet lines. For Kenwood, leave initialization commands blank; RESET, MYCALL and UNPROTO are automatic.</p>
   </fieldset>
   <fieldset><legend>Radio routing</legend>
+<label>Object beacon interval (minutes)<input name="objectBeaconIntervalMinutes" type="number" min="0" max="2147483647" step="1" th:value="${config.objectBeaconIntervalMinutes}" required><small>Use 0 to disable periodic beacons. Object changes still send beacons.</small></label>
     <label>Transmit spacing (milliseconds; RF only)<input name="transmitSpacingMs" type="number" min="0" max="2147483647" step="1" th:value="${config.transmitSpacingMs}" required></label>
     <label>Digipeater path <input name="digiPath" th:value="${config.digiPath}" placeholder="WIDE1-1,WIDE2-1" maxlength="255"></label>
     <label>KISS port/channel <input name="kissPort" type="number" th:value="${config.kissPort}" min="0" max="15"></label>

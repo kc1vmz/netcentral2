@@ -42,6 +42,40 @@ class ManagedConnectionTest {
     }
 
     @Test
+    void ndjsonGroupStopsOnUncertainPacketAndRetainsConfirmedCount() throws Exception {
+        AtomicInteger writes = new AtomicInteger();
+        AtomicBoolean closed = new AtomicBoolean();
+        CommunicationTransport transport = new CommunicationTransport() {
+            public void connect() {}
+            public Packet read() throws IOException {
+                try { Thread.sleep(10); } catch (InterruptedException stop) { throw new IOException(); }
+                if (closed.get()) throw new IOException();
+                return null;
+            }
+            public void send(Packet packet) throws IOException {
+                if (writes.incrementAndGet() == 2) throw new NdjsonSendException("UNCERTAIN");
+            }
+            public boolean canTransmit() { return !closed.get(); }
+            public long writeTimeoutSeconds() { return 0; }
+            public void close() { closed.set(true); }
+        };
+        ManagedConnection worker = new ManagedConnection(ProtocolTest.config("NDJSON", 1, true),
+                c -> transport, p -> {});
+        try {
+            worker.start();
+            await(() -> worker.health().state().equals("CONNECTED"));
+            var result = worker.send(List.of(PACKET, PACKET, PACKET), () -> true).get(2, TimeUnit.SECONDS);
+            assertThat(result.state()).isEqualTo("UNKNOWN");
+            assertThat(result.packetsSent()).isEqualTo(1);
+            assertThat(writes.get()).isEqualTo(2);
+            assertThat(worker.health().sent()).isEqualTo(1);
+        } finally {
+            worker.requestStop();
+            await(worker::stopped);
+        }
+    }
+
+    @Test
     void boundedQueueRechecksRoutesAndDistinguishesAcceptanceFromSending() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);

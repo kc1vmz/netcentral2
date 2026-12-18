@@ -762,6 +762,41 @@ class OperationsWorkflowTest {
     }
 
     @Test
+    void periodicObjectBeaconsRespectRouteIntervalsWhileChangesStillSend() throws Exception {
+        try (var app = start()) {
+            var browser = user(app, "beacon-admin");
+            String periodic = instance(browser, "Periodic");
+            var disabled = ok(browser, browser.send("POST", "/api/v1/communicationInstances", Map.of(
+                    "type", "KISS_TCP", "enabled", true, "transmitEnabled", true, "host", "127.0.0.1",
+                    "port", 8002, "kissPort", 0, "transmitSpacingMs", 0, "objectBeaconIntervalMinutes", 0)))
+                    .path("configuration");
+            String onChange = disabled.path("id").asText();
+            assertThat(disabled.path("objectBeaconIntervalMinutes").asInt()).isZero();
+            var repository = app.getBean(CommunicationRepository.class);
+            var manager = app.getBean(CommunicationManager.class);
+            manager.reconcile();
+            await(() -> manager.available(periodic) && manager.available(onChange));
+
+            var object = object(periodic);
+            object.put("communicationInstanceIds", List.of(periodic, onChange));
+            ok(browser, browser.send("POST", "/api/v1/APRSObjects/requests", object));
+            var transports = app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports;
+            var repeated = transports.get(periodic).sent;
+            var changed = transports.get(onChange).sent;
+            await(() -> repeated.stream().anyMatch(p -> p.information().startsWith(";SHEL01   *"))
+                    && changed.stream().anyMatch(p -> p.information().startsWith(";SHEL01   *")));
+            repeated.clear();
+            changed.clear();
+
+            var routes = Map.of(periodic, repository.find(periodic).version(), onChange, repository.find(onChange).version());
+            assertThat(repository.find(periodic).objectBeaconIntervalMinutes()).isEqualTo(10);
+            app.getBean(ResourceAccessor.class).periodicBeacons(routes);
+            await(() -> repeated.stream().anyMatch(p -> p.information().startsWith(";SHEL01   *")));
+            assertThat(changed).noneMatch(p -> p.information().startsWith(";SHEL01   *"));
+        }
+    }
+
+    @Test
     void objectsReportsRulesAndRenderedPages() throws Exception {
         try (var app = start()) {
             var b = user(app, "root");

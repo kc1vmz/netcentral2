@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+<changeSet id="020-ndjson" author="netcentral"><sql>
+ALTER TABLE communication_instance ADD COLUMN api_key VARCHAR(255);
+CREATE TABLE ndjson_transmissions(request_id VARCHAR(128) PRIMARY KEY, instance_id VARCHAR(36) NOT NULL,
+ endpoint VARCHAR(512) NOT NULL, packet_hash VARCHAR(64) NOT NULL, state VARCHAR(20) NOT NULL,
+ created_at TIMESTAMP WITH TIME ZONE NOT NULL, updated_at TIMESTAMP WITH TIME ZONE NOT NULL);
+CREATE INDEX ndjson_instance_time ON ndjson_transmissions(instance_id,updated_at);
+CREATE TABLE ndjson_net_delivery(message_id VARCHAR(36) PRIMARY KEY, instance_id VARCHAR(36) NOT NULL,
+ request_id VARCHAR(128) NOT NULL, created_at TIMESTAMP WITH TIME ZONE NOT NULL);
+</sql></changeSet></databaseChangeLog>

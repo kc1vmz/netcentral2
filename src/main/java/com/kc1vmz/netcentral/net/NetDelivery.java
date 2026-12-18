@@ -58,7 +58,7 @@ public class NetDelivery {
                         packet.information() + "{" + request.number());
             var results = router.directed("NET:" + request.netId(), request.to(), request.receivingInstance(),
                     List.of(packet),
-                    () -> nets.activeInternal(request.netId()));
+                    () -> request.closureNotice() ? nets.closedInternal(request.netId()) : nets.activeInternal(request.netId()), request.messageId());
             if (results.isEmpty())
                 finish(request, "NO_ROUTE");
             else

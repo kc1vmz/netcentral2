@@ -20,6 +20,8 @@ package com.kc1vmz.netcentral.communication;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.accessor.DataMaintenanceAccessor.AprsDataDeleted;
+import org.springframework.transaction.event.TransactionalEventListener;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
@@ -36,7 +38,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PacketHub {
-    public record Received(String instanceId, Packet packet, Instant time) {
+    public record Received(String instanceId, Packet packet, Instant time, boolean recovered) {
+        public Received(String instanceId, Packet packet, Instant time) { this(instanceId, packet, time, false); }
     }
 
     /**
@@ -95,6 +98,12 @@ public class PacketHub {
             dropped.incrementAndGet();
     }
 
+    /** History only: no events, counters, duplicate cache, or heard-route updates. */
+    public synchronized void recovered(String instance, Packet packet, Instant time) {
+        while (observations.size() >= 200) observations.removeFirst();
+        observations.addLast(new Received(instance, packet, time, true));
+    }
+
     synchronized boolean record(Received value) {
         Instant now = value.time();
         while (observations.size() >= 200)
@@ -149,8 +158,8 @@ public class PacketHub {
         return result;
     }
 
-    @org.springframework.transaction.event.TransactionalEventListener
-    public synchronized void clearObservedData(com.kc1vmz.netcentral.accessor.DataMaintenanceAccessor.AprsDataDeleted event) {
+    @TransactionalEventListener
+    public synchronized void clearObservedData(AprsDataDeleted event) {
         incoming.clear();
         observations.clear();
         heard.clear();

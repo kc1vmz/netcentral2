@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kc1vmz.netcentral.communication.CommunicationConfig;
+import com.kc1vmz.netcentral.communication.NdjsonHttp;
+import java.io.IOException;
 import com.kc1vmz.netcentral.communication.CommunicationService;
 import com.kc1vmz.netcentral.communication.PacketHub;
 import com.kc1vmz.netcentral.communication.RoutingService;
@@ -55,6 +57,13 @@ public class CommunicationApiController {
         return SerialPorts.discover(communications.list().stream().map(CommunicationService.View::configuration)
                 .filter(CommunicationConfig::serial)
                 .map(c -> new SerialPorts.Assignment(c.serialDevice(), c.name(), c.enabled())).toList());
+    }
+
+    @PostMapping("/communicationInstances/ndjsonFeeds")
+    public List<NdjsonHttp.Feed> ndjsonFeeds(@RequestBody Map<String, String> value) {
+        communications.requireAdmin();
+        try { return NdjsonHttp.discover(value.get("serverUrl")); }
+        catch (IOException failure) { throw new IllegalArgumentException("Cannot discover NDJSON feeds"); }
     }
 
     @GetMapping("/communicationInstances/{id}")

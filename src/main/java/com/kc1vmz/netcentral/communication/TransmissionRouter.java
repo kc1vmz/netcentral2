@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -55,13 +56,25 @@ public class TransmissionRouter {
 
     public Map<String, CompletableFuture<ManagedConnection.Outcome>> broadcast(String owner, Packet packet,
             BooleanSupplier eligible) {
+        return broadcast(owner, packet, eligible, null);
+    }
+
+    public Map<String, CompletableFuture<ManagedConnection.Outcome>> broadcast(String owner, Packet packet,
+            BooleanSupplier eligible, Map<String, Long> periodicRoutes) {
         Map<String, CompletableFuture<ManagedConnection.Outcome>> results = new LinkedHashMap<>();
         for (CommunicationConfig c : instances.all()) {
-            if (routing.permits(owner, c.id()) && c.enabled() && c.transmitEnabled())
+            if (c.enabled() && c.transmitEnabled() && periodicAllowed(c, periodicRoutes)
+                    && routing.permits(owner, c.id()))
                 results.put(c.id(), manager.send(c.id(), List.of(packet),
-                        () -> routing.permits(owner, c.id()) && eligible.getAsBoolean()));
+                        () -> (periodicRoutes == null || periodicAllowed(instances.find(c.id()), periodicRoutes))
+                                && routing.permits(owner, c.id()) && eligible.getAsBoolean()));
         }
         return results;
+    }
+
+    private boolean periodicAllowed(CommunicationConfig config, Map<String, Long> routes) {
+        return routes == null || (config != null && config.objectBeaconIntervalMinutes() > 0
+                && Long.valueOf(config.version()).equals(routes.get(config.id())));
     }
 
     public List<String> withdrawalInstances(String owner) {
@@ -83,32 +96,42 @@ public class TransmissionRouter {
 
     public Map<String, CompletableFuture<ManagedConnection.Outcome>> directed(String owner, String destination,
             String receivingInstance, List<Packet> packets, BooleanSupplier eligible) {
-        String id = directedInstance(owner, destination, receivingInstance);
+        return directed(owner, destination, receivingInstance, packets, eligible, null);
+    }
+
+    public Map<String, CompletableFuture<ManagedConnection.Outcome>> directed(String owner, String destination,
+            String receivingInstance, List<Packet> packets, BooleanSupplier eligible, String messageId) {
+        String id = directedInstance(owner, destination, receivingInstance,
+                config -> CommunicationManager.supports(config, packets));
         if (id == null)
             return Map.of();
-        return Map.of(id, manager.send(id, packets, () -> routing.permits(owner, id) && eligible.getAsBoolean()));
+        return Map.of(id, messageId == null
+                ? manager.send(id, packets, () -> routing.permits(owner, id) && eligible.getAsBoolean())
+                : manager.send(id, packets, () -> routing.permits(owner, id) && eligible.getAsBoolean(), messageId));
     }
 
-    public boolean canDirect(String owner, String destination) {
-        return directedInstance(owner, destination, null) != null;
+    public boolean canDirect(String owner, String source, String destination) {
+        return directedInstance(owner, destination, null,
+                config -> AprsCallsign.supports(config.type(), source, "APANC1")) != null;
     }
 
-    private String directedInstance(String owner, String destination, String receivingInstance) {
+    private String directedInstance(String owner, String destination, String receivingInstance,
+            Predicate<CommunicationConfig> compatible) {
         List<String> candidates = new ArrayList<>();
         if (receivingInstance != null)
             candidates.add(receivingInstance);
-        candidates.addAll(received.recent(destination.toUpperCase(Locale.ROOT)));
+        candidates.addAll(received.recent(AprsCallsign.normalize(destination)));
         for (String id : candidates) {
             CommunicationConfig config = instances.find(id);
             if (config != null && config.enabled() && config.transmitEnabled()
-                    && manager.available(id) && routing.permits(owner, id))
+                    && manager.available(id) && routing.permits(owner, id) && compatible.test(config))
                 return id;
         }
         return null; // Never silently flood instances without a recently heard route.
     }
 
     public Packet message(String from, String to, String content, boolean acknowledgementRequested) {
-        if (to == null || !to.matches("[A-Za-z0-9-]{1,9}") || content == null || content.isBlank()
+        if (!AprsCallsign.isTextAddress(to) || content == null || content.isBlank()
                 || content.length() > 67
                 || content.chars().anyMatch(ch -> ch < 32 || ch > 126)
                 || content.contains("{") || content.contains("|") || content.contains("~"))
@@ -119,7 +142,7 @@ public class TransmissionRouter {
             suffix = "{" + Long.toString(counter % 60466176, 36).toUpperCase(Locale.ROOT);
         }
         return new Packet(from, "APANC1", List.of(),
-                ":" + String.format("%-9s", to.toUpperCase(Locale.ROOT)) + ":" + content + suffix);
+                ":" + String.format("%-9s", AprsCallsign.normalize(to)) + ":" + content + suffix);
     }
 
     public Packet acknowledgement(String from, String to, String number) {

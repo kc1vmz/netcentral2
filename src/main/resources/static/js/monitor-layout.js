@@ -33,6 +33,14 @@
       }else{
         const feedback=document.createElement('p');feedback.dataset.dialogStatus='';feedback.setAttribute('role','status');dialog.append(close,form,feedback);
       }
+      if(id==='answer-question'){
+        const feedback=document.createElement('p');
+        feedback.dataset.dialogStatus='';
+        feedback.setAttribute('role','status');
+        form.querySelector('.dialog-actions').before(feedback);
+        form.addEventListener('input',()=>feedback.textContent='');
+        dialog.addEventListener('close',()=>feedback.textContent='');
+      }
       root.append(dialog);
       if(!id.startsWith('participant-')){const open=document.createElement('button');open.type='button';open.textContent=label;open.addEventListener('click',()=>dialog.showModal());sectionActions.get(actionSections[id]).append(open);}
     }

@@ -75,7 +75,7 @@ public class CommunicationService {
 
     private View view(CommunicationConfig c) {
         // Never expose the saved passcode to a template or response object.
-        return new View(c.identity(c.id(), c.version(), null), c.passcode() != null && !c.passcode().isBlank(),
+        return new View(c.identity(c.id(), c.version(), null).credentials(null, null), c.passcode() != null && !c.passcode().isBlank(),
                 manager.health(c));
     }
 
@@ -93,14 +93,22 @@ public class CommunicationService {
             secret = null;
         CommunicationConfig config = input.identity(id == null ? UUID.randomUUID().toString() : id,
                 old == null ? 0 : old.version() + 1, secret);
+        boolean ndjson = "NDJSON".equals(config.type());
+        String apiKey = input.apiKey();
+        if (ndjson && old != null && "NDJSON".equals(old.type()) && (apiKey == null || apiKey.isBlank())) apiKey = old.apiKey();
+        config = config.credentials(secret, ndjson ? apiKey : null);
         boolean serial = config.serial();
         boolean aprs = "APRS_IS".equals(config.type());
+        String username = config.username();
+        if (aprs && AprsCallsign.isStation(username))
+            username = AprsCallsign.normalize(username);
         config = new CommunicationConfig(config.id(), config.version(), config.name(), config.type(), config.enabled(),
-                config.transmitEnabled(), serial ? null : config.host(), serial ? null : config.port(),
-                aprs || "KENWOOD_SERIAL".equals(config.type()) ? config.username() : null, aprs ? config.passcode() : null, aprs ? config.filter() : null,
+                config.transmitEnabled(), serial || ndjson ? null : config.host(), serial || ndjson ? null : config.port(),
+                aprs || "KENWOOD_SERIAL".equals(config.type()) ? username : null, aprs ? config.passcode() : null, aprs ? config.filter() : null,
                 serial ? config.serialDevice() : null, serial ? config.baudRate() : null,
                 serial ? config.initCommand1() : null, serial ? config.initCommand2() : null,
-                aprs ? null : config.digiPath(), config.type() != null && config.type().startsWith("KISS_") ? config.kissPort() : null, config.transmitSpacingMs());
+                aprs ? null : config.digiPath(), config.type() != null && config.type().startsWith("KISS_") ? config.kissPort() : null, ndjson ? 0 : config.transmitSpacingMs(),
+                ndjson ? NdjsonHttp.serverUri(config.serverUrl()).toString() : null, ndjson ? config.sourceId() : null, config.apiKey(), config.objectBeaconIntervalMinutes());
         validate(config);
         String key = null;
         if (config.enabled() && config.serial()) {
@@ -134,7 +142,7 @@ public class CommunicationService {
     }
 
     private void validate(CommunicationConfig c) {
-        if (c.type() == null || !Set.of("APRS_IS", "KISS_TCP", "KISS_SERIAL", "TNC2_TCP", "TNC2_SERIAL", "KENWOOD_SERIAL").contains(c.type()))
+        if (c.type() == null || !Set.of("APRS_IS", "KISS_TCP", "KISS_SERIAL", "TNC2_TCP", "TNC2_SERIAL", "KENWOOD_SERIAL", "NDJSON").contains(c.type()))
             throw bad("Invalid transport type");
         for (String value : new String[] { c.host(), c.username(), c.passcode(), c.filter(), c.serialDevice(),
                 c.initCommand1(), c.initCommand2(), c.digiPath() }) {
@@ -150,6 +158,11 @@ public class CommunicationService {
             }
             if (c.baudRate() == null || c.baudRate() < 300 || c.baudRate() > 4000000)
                 throw bad("Baud rate must be between 300 and 4000000");
+        } else if ("NDJSON".equals(c.type())) {
+            NdjsonHttp.serverUri(c.serverUrl());
+            if (!c.transmitEnabled()) throw bad("NDJSON requires transmission enabled; pause the instance to disconnect it");
+            if (c.sourceId() == null || !UUID.fromString(c.sourceId()).toString().equals(c.sourceId())) throw bad("Select a source connection");
+            if (c.apiKey() == null || !c.apiKey().matches("[A-Za-z0-9_-]{43}")) throw bad("A server-issued transmission key is required");
         } else {
             requiredText(c.host(), "Host");
             if (c.host().chars().anyMatch(Character::isWhitespace))
@@ -167,7 +180,7 @@ public class CommunicationService {
                 throw bad("Kenwood startup commands are configured automatically");
         }
         if (c.type().equals("APRS_IS")) {
-            if (c.username() == null || !c.username().matches("[A-Za-z0-9-]{1,10}"))
+            if (!AprsCallsign.isStation(c.username()))
                 throw bad("Invalid APRS-IS callsign");
             if (c.passcode() == null || !c.passcode().matches("-?[0-9]{1,10}"))
                 throw bad("APRS-IS passcode is required");
@@ -181,8 +194,12 @@ public class CommunicationService {
                 if (path.length > 8)
                     throw bad("Use at most eight digipeaters");
                 try {
-                    for (String address : path)
-                        KissCodec.validateAddress(address);
+                    for (String address : path) {
+                        if (AprsCallsign.usesAx25(c.type()))
+                            KissCodec.validateAddress(address);
+                        else if (!AprsCallsign.isTextAddress(address))
+                            throw new IllegalArgumentException("Invalid APRS address");
+                    }
                 } catch (IllegalArgumentException invalid) {
                     throw bad("Invalid digipeater path");
                 }

@@ -84,6 +84,6 @@ public final class NetModels {
         }
 
         public record SendRequested(String netId, String messageId, String from, String to,
-                        String text, String number, String receivingInstance) {
+                        String text, String number, String receivingInstance, boolean closureNotice) {
         }
 }

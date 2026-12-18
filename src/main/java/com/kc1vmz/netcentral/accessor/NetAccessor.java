@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.accessor;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.AprsCallsign;
 import com.kc1vmz.netcentral.communication.AprsMessageProtocol;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -44,6 +45,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.regex.Pattern;
 import java.util.Locale;
@@ -145,8 +147,10 @@ public class NetAccessor {
     }
 
     public Net findInternal(String id) {
-        List<Net> found = jdbc.query(NET_SELECT + "WHERE n.id=? OR n.active_callsign=?", NET, id,
-                id.toUpperCase(Locale.ROOT));
+        String address = AprsCallsign.normalize(id);
+        List<Net> found = jdbc.query(NET_SELECT + "WHERE n.id=? OR n.active_callsign IN (?,?)"
+                + " ORDER BY CASE WHEN n.id=? OR n.active_callsign=? THEN 0 ELSE 1 END",
+                NET, id, address, zeroSsidAlias(address), id, address);
         if (found.isEmpty())
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Net not found");
         return found.getFirst();
@@ -247,7 +251,8 @@ public class NetAccessor {
         if (jdbc.queryForObject("SELECT COUNT(*) FROM domain_record WHERE kind='OBJECT' AND record_key=?",
                 Integer.class, call) > 0)
             throw bad("Callsign belongs to an owned object");
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM managed_net WHERE active_callsign=?", Integer.class, call) > 0)
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM managed_net WHERE active_callsign IN (?,?)",
+                Integer.class, call, zeroSsidAlias(call)) > 0)
             throw conflict("Net callsign is already active");
         String id = UUID.randomUUID().toString();
         jdbc.update(
@@ -272,7 +277,7 @@ public class NetAccessor {
         manageable(n);
         active(n);
         version(edit.version(), n.version());
-        if (edit.callsign() != null && !callsign(edit.callsign()).equals(n.callsign()))
+        if (edit.callsign() != null && !callsign(edit.callsign()).equals(AprsCallsign.normalize(n.callsign())))
             throw bad("Net callsign cannot change");
         jdbc.update(
                 "UPDATE managed_net SET name=?,description=?,voice_frequency=?,open=?,private_net=?,version=version+1 WHERE id=?",
@@ -343,12 +348,19 @@ public class NetAccessor {
         if (jdbc.update(
                 "UPDATE managed_net SET closed_at=?,active_callsign=NULL,version=version+1 WHERE id=? AND closed_at IS NULL",
                 time, id) > 0) {
+            Net net = findInternal(id);
+            String notice = "Net " + net.callsign() + " has been secured.";
+            for (Participant participant : participantsInternal(id, false)) {
+                String to = participant.callsign();
+                String messageId = history(id, net.callsign(), to, notice, "OUT", "PENDING", null, time);
+                events.publishEvent(new SendRequested(id, messageId, net.callsign(), to, notice, null, null, true));
+            }
             jdbc.update("UPDATE net_participant SET ended_at=?,version=version+1 WHERE net_id=? AND ended_at IS NULL",
                     time, id);
             federate(id, new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralNetSecureReport(
-                    findInternal(id).callsign(), end.atZone(java.time.ZoneOffset.UTC)));
-            netBeacon(findInternal(id), false);
-            lifecycleBulletin(findInternal(id), false);
+                    net.callsign(), end.atZone(java.time.ZoneOffset.UTC)));
+            netBeacon(net, false);
+            lifecycleBulletin(net, false);
         }
     }
 
@@ -471,8 +483,13 @@ public class NetAccessor {
 
     private String history(String netId, String from, String recipient, String content, String direction,
             String delivery, String ack) {
+        return history(netId, from, recipient, content, direction, delivery, ack, now());
+    }
+
+    private String history(String netId, String from, String recipient, String content, String direction,
+            String delivery, String ack, OffsetDateTime timestamp) {
         String id = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO net_message VALUES(?,?,?,?,?,?,?,?,?)", id, netId, from, recipient, content, now(),
+        jdbc.update("INSERT INTO net_message VALUES(?,?,?,?,?,?,?,?,?)", id, netId, from, recipient, content, timestamp,
                 direction, delivery, ack);
         if (direction.equals("IN") && recipient.equals("Net"))
             federate(netId, new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralNetMessageReport(
@@ -510,7 +527,7 @@ public class NetAccessor {
         String number = ack ? information.substring(information.lastIndexOf('{') + 1) : null;
         String id = history(n.id(), n.callsign(), to, content, "OUT", "PENDING", number);
         touch(n.id());
-        events.publishEvent(new SendRequested(n.id(), id, n.callsign(), to, content, number, receiving));
+        events.publishEvent(new SendRequested(n.id(), id, n.callsign(), to, content, number, receiving, false));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -609,9 +626,11 @@ public class NetAccessor {
         String value = packet.information();
         if (value.length() < 11 || value.charAt(0) != ':' || value.charAt(10) != ':')
             return;
-        String target = value.substring(1, 10).strip().toUpperCase(Locale.ROOT);
+        String target = AprsCallsign.normalize(value.substring(1, 10));
         if (target.equals(call)) return; // Ignore our own federation announcements heard again.
-        List<Net> nets = jdbc.query(NET_SELECT + "WHERE n.active_callsign=?", NET, target);
+        List<Net> nets = jdbc.query(NET_SELECT + "WHERE n.active_callsign IN (?,?)"
+                + " ORDER BY CASE WHEN n.active_callsign=? THEN 0 ELSE 1 END",
+                NET, target, zeroSsidAlias(target), target);
         if (nets.isEmpty())
             return;
         Net n = nets.getFirst();
@@ -774,9 +793,17 @@ public class NetAccessor {
                     }
                     case "A" -> {
                         String[] answer = rest.split("\\s", 2);
-                        if (answer.length != 2)
-                            throw bad("Use A number answer");
-                        answerInternal(n, answer[0], call, answer[1]);
+                        if (answer.length != 2) {
+                            reply(n, call, "Use A number answer. For strips use A S1 value/value//", receiving);
+                            return;
+                        }
+                        try {
+                            answerInternal(n, answer[0], call, answer[1]);
+                        } catch (ResponseStatusException invalid) {
+                            if (!invalid.getStatusCode().equals(HttpStatus.BAD_REQUEST)) throw invalid;
+                            reply(n, call, invalid.getReason(), receiving);
+                            return;
+                        }
                         reply(n, call, "Thank you for your answer", receiving);
                         return;
                     }
@@ -893,7 +920,8 @@ public class NetAccessor {
     private NetQuestionModels.Question questionInternal(String id, String question) {
         return questionsInternal(id).stream()
                 .filter(q -> q.id().equals(question) || q.getIdentifier().equalsIgnoreCase(question)).findFirst()
-                .orElseThrow(() -> bad("Question not found"));
+                .orElseThrow(() -> bad("Unknown question" + (question.matches("(?i)S?[0-9]{1,10}") ? " " + question : "")
+                        + ". Send QL for available questions."));
     }
 
     public List<NetQuestionModels.Answer> answers(String id, String question) {
@@ -1003,7 +1031,7 @@ public class NetAccessor {
         Set<String> unavailable = new TreeSet<>();
         for (String value : calls)
             for (String target : invitationTargets(callsign(value)))
-                if (!router.canDirect("NET:" + id, target))
+                if (!router.canDirect("NET:" + id, n.callsign(), target))
                     unavailable.add(target);
         if (!unavailable.isEmpty())
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -1155,18 +1183,36 @@ public class NetAccessor {
 
     @Transactional
     public void announcements() {
+        announceNets(true, null);
+    }
+
+    @Transactional
+    public void periodicBeacons(Map<String, Long> routes) {
+        announceNets(false, routes);
+    }
+
+    @Transactional
+    public void federationAnnouncements() {
+        announceNets(false, null);
+    }
+
+    private void announceNets(boolean includeBeacons, Map<String, Long> routes) {
         lock();
         for (Net n : jdbc.query(NET_SELECT + "WHERE n.closed_at IS NULL AND n.private_net=FALSE", NET)) {
             if (!activeInternal(n.id()))
                 continue;
-            netBeacon(n, true);
-            federate(n.id(), new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralNetAnnounceReport(
+            if (includeBeacons || routes != null) netBeacon(n, true, routes);
+            if (routes == null) federate(n.id(), new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralNetAnnounceReport(
                     n.callsign(), n.name(), n.description()));
 
         }
     }
 
     private void netBeacon(Net n, boolean alive) {
+        netBeacon(n, alive, null);
+    }
+
+    private void netBeacon(Net n, boolean alive, Map<String, Long> routes) {
         var options = optionsInternal(n.id());
         if (n.privateNet() || !options.has("lat") || !options.has("lon"))
             return;
@@ -1176,16 +1222,16 @@ public class NetAccessor {
                 + ResourceAccessor.coordinate(options.path("lat").asDouble(), true) + options.path("symbolTableId").asText("/")
                 + ResourceAccessor.coordinate(options.path("lon").asDouble(), false) + options.path("symbolTableCode").asText("n")
                 + n.name().replaceAll("[^\\x20-\\x7E]", "?");
-        events.publishEvent(new com.kc1vmz.netcentral.operations.RadioDispatch.Send("NET:" + n.id(), null, null,
-                List.of(new Packet(n.callsign(), "APANC1", List.of(), info)), true, null));
+        events.publishEvent(new RadioDispatch.Send("NET:" + n.id(), null, null,
+                List.of(new Packet(n.callsign(), "APANC1", List.of(), info)), true, null, routes));
     }
 
     @Transactional
     public void recover() {
         lock();
-        List<String> ids = jdbc.queryForList("SELECT DISTINCT net_id FROM net_message WHERE delivery='PENDING'",
+        List<String> ids = jdbc.queryForList("SELECT DISTINCT net_id FROM net_message WHERE delivery='PENDING' AND NOT EXISTS(SELECT 1 FROM ndjson_net_delivery d WHERE d.message_id=net_message.id)",
                 String.class);
-        jdbc.update("UPDATE net_message SET delivery='DISCARDED' WHERE delivery='PENDING'");
+        jdbc.update("UPDATE net_message SET delivery='DISCARDED' WHERE delivery='PENDING' AND NOT EXISTS(SELECT 1 FROM ndjson_net_delivery d WHERE d.message_id=net_message.id)");
         ids.forEach(this::touch);
     }
 
@@ -1205,6 +1251,11 @@ public class NetAccessor {
         jdbc.update("DELETE FROM net_radio_dedup WHERE received_at<?", now().minusMinutes(15));
     }
 
+    public boolean closedInternal(String id) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM managed_net WHERE id=? AND closed_at IS NOT NULL",
+                Integer.class, id) == 1;
+    }
+
     public boolean activeInternal(String id) {
         return jdbc.queryForObject(
                 "SELECT COUNT(*) FROM managed_net n WHERE n.id=? AND n.closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM net_occurrence o WHERE o.net_id=n.id AND o.planned_end<=?)",
@@ -1212,10 +1263,13 @@ public class NetAccessor {
     }
 
     public static String callsign(String value) {
-        String call = value == null ? "" : value.strip().toUpperCase(Locale.ROOT);
-        if (!call.matches("[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?"))
-            throw bad("Use a valid AX.25 callsign (up to six characters and SSID 0–15)");
-        return call;
+        if (value == null || !AprsCallsign.isStation(value.strip()))
+            throw bad("Use at least three letters or digits and an optional one- or two-character alphanumeric SSID (nine characters total)");
+        return AprsCallsign.normalize(value);
+    }
+
+    private static String zeroSsidAlias(String address) {
+        return address.indexOf('-') < 0 ? address + "-0" : address;
     }
 
     private static String text(String value, int max, boolean required) {

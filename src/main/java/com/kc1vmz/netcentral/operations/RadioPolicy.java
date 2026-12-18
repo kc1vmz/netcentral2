@@ -23,6 +23,7 @@ package com.kc1vmz.netcentral.operations;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kc1vmz.netcentral.accessor.NetAccessor;
+import com.kc1vmz.netcentral.communication.AprsCallsign;
 
 import static com.kc1vmz.netcentral.operations.OperationsStore.*;
 
@@ -39,7 +40,8 @@ public class RadioPolicy {
     }
 
     public boolean ignored(String call) {
-        return store.find("IGNORE", call) != null || store.find("IGNORE", root(call)) != null;
+        return store.find("IGNORE", call) != null || store.find("IGNORE", root(call)) != null
+                || (call.indexOf('-') < 0 && store.find("IGNORE", call + "-0") != null);
     }
 
     public static String root(String call) {
@@ -59,7 +61,8 @@ public class RadioPolicy {
         if (ignored)
             store.saveInternal("IGNORE", call, store.accounts().current().id(), store.mapper().createObjectNode());
         else
-            store.jdbc().update("DELETE FROM domain_record WHERE kind='IGNORE' AND record_key=?", call);
+            store.jdbc().update("DELETE FROM domain_record WHERE kind='IGNORE' AND record_key IN (?,?)",
+                    call, call.indexOf('-') < 0 ? call + "-0" : call);
     }
 
     public List<OperationsStore.Entry> rules() {
@@ -164,7 +167,9 @@ public class RadioPolicy {
     }
 
     private List<OperationsStore.Entry> aclInternal(String target) {
-        return store.list("ACL").stream().filter(e -> e.data().path("callsignTarget").asText().equals(target)).toList();
+        String address = AprsCallsign.normalize(target);
+        return store.list("ACL").stream()
+                .filter(e -> AprsCallsign.normalize(e.data().path("callsignTarget").asText()).equals(address)).toList();
     }
 
     @Transactional

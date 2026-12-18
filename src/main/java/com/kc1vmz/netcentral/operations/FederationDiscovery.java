@@ -21,6 +21,7 @@ package com.kc1vmz.netcentral.operations;
 */
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.kc1vmz.netcentral.communication.AprsCallsign;
 import com.kc1vmz.netcentral.communication.PacketHub;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -48,7 +49,7 @@ public class FederationDiscovery {
     }
 
     public void observed(String call, boolean alive, PacketHub.UniquePacket event) {
-        if (!alive || !call.matches("[A-Za-z0-9-]{1,9}") || policy.ignored(call) || local(call) || !store.enabled("federationEnabled")
+        if (!alive || !AprsCallsign.isStation(call) || policy.ignored(call) || local(call) || !store.enabled("federationEnabled")
                 || !store.enabled("federationInterrogateEnabled")) return;
         String from = store.setting("federationCallsign");
         if (from.isBlank() || from.equals(call)) return;
@@ -105,8 +106,11 @@ public class FederationDiscovery {
             if (data.has("comment")) summary.put("description", data.path("comment").asText());
             if (body.startsWith("NCNTP:")) {
                 ObjectNode participants = summary.path("participants").isObject() ? (ObjectNode)summary.path("participants") : summary.putObject("participants");
-                for (String call : body.substring(6).strip().split("\\s+"))
-                    if (call.matches("[A-Z0-9]{1,6}(-[0-9]{1,2})?")) participants.putObject(call).put("callsign", call);
+                for (String call : body.substring(6).strip().split("\\s+")) {
+                    if (!AprsCallsign.isStation(call)) continue;
+                    String address = AprsCallsign.normalize(call);
+                    participants.putObject(address).put("callsign", address);
+                }
             }
             store.saveInternal("FEDERATED_NET", packet.source(), "", summary);
         }

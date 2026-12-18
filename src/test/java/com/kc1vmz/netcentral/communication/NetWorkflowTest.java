@@ -105,6 +105,85 @@ class NetWorkflowTest {
     }
 
     @Test
+    void secureNotifiesOnlyCurrentParticipantsOnceAndRecordsMissingRoutes() throws Exception {
+        try (var app = start()) {
+            var browser = user(app, "closure");
+            String connection = instance(browser);
+            var manager = app.getBean(CommunicationManager.class);
+            manager.reconcile();
+            await(() -> manager.available(connection));
+            var transport = app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports.get(connection);
+            String id = net(browser, "TEST01", connection, false, true);
+            String path = "/api/v1/nets/" + id + "/participants/";
+            var jdbc = app.getBean(JdbcTemplate.class);
+            incoming(transport, "N2ABC-1", "TEST01", "CI{01");
+            await(() -> jdbc.queryForObject("SELECT COUNT(*) FROM net_participant WHERE net_id=?", Integer.class, id) == 1);
+            for (String call : List.of("N3ABC", "N4ABC"))
+                json(browser, browser.send("POST", path + call, Map.of()));
+            assertThat(browser.send("DELETE", path + "N4ABC", Map.of()).statusCode()).isEqualTo(200);
+            var nets = app.getBean(NetAccessor.class);
+            var end = java.time.Instant.now();
+            nets.closeScheduledInternal(id, end);
+            nets.closeScheduledInternal(id, end);
+            String text = "Net TEST01 has been secured.";
+            await(() -> transport.sent.stream().anyMatch(p -> p.source().equals("TEST01")
+                    && p.information().equals(":N2ABC-1  :" + text)));
+            String sql = "SELECT delivery FROM net_message WHERE net_id=? AND message=?";
+            await(() -> jdbc.queryForList(sql, String.class, id, text).contains("SENT"));
+            assertThat(jdbc.queryForList(sql, String.class, id, text)).containsExactlyInAnyOrder("SENT", "NO_ROUTE");
+        }
+    }
+
+    @Test
+    void extendedSsidCheckinsAndRepliesUseTextRoutesWhileKissIsSkipped() throws Exception {
+        try (var app = start()) {
+            var admin = user(app, "extendedadmin");
+            var kiss = instance(admin);
+            var tnc2 = json(admin, admin.send("POST", "/api/v1/communicationInstances", Map.of(
+                    "name", "LoRa text", "type", "TNC2_TCP", "enabled", true, "transmitEnabled", true,
+                    "host", "127.0.0.1", "port", 8002, "digiPath", "LORAGW-LR")))
+                    .path("configuration").path("id").asText();
+            var aprs = json(admin, admin.send("POST", "/api/v1/communicationInstances", Map.of(
+                    "name", "Internet", "type", "APRS_IS", "enabled", true, "transmitEnabled", true,
+                    "host", "127.0.0.1", "port", 14580, "username", "n0call-23", "passcode", "12345")))
+                    .path("configuration");
+            assertThat(aprs.path("username").asText()).isEqualTo("N0CALL-23");
+            var internet = aprs.path("id").asText();
+            var id = json(admin, admin.send("POST", "/api/v1/nets", Map.of(
+                    "callsign", "test-23", "name", "Extended SSID net", "open", true,
+                    "communicationMode", "SELECTED", "communicationInstanceIds", List.of(kiss, tnc2, internet))))
+                    .path("id").asText();
+
+            var manager = app.getBean(CommunicationManager.class);
+            var transports = app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports;
+            manager.reconcile();
+            await(() -> manager.available(kiss) && manager.available(tnc2) && manager.available(internet));
+            incoming(transports.get(tnc2), "CMARA-LR", "TEST-23", "CI{A1");
+            incoming(transports.get(internet), "CMARA-23", "TEST-23", "CI{A2");
+            var jdbc = app.getBean(JdbcTemplate.class);
+            await(() -> jdbc.queryForObject("SELECT COUNT(*) FROM net_participant WHERE net_id=?", Integer.class, id) == 2);
+            assertThat(jdbc.queryForList("SELECT callsign FROM net_participant WHERE net_id=?", String.class, id))
+                    .containsExactlyInAnyOrder("CMARA-LR", "CMARA-23");
+            await(() -> transports.get(tnc2).sent.stream().anyMatch(p ->
+                    p.source().equals("TEST-23") && p.information().startsWith(":CMARA-LR :ackA1")));
+            await(() -> transports.get(internet).sent.stream().anyMatch(p ->
+                    p.source().equals("TEST-23") && p.information().startsWith(":CMARA-23 :ackA2")));
+
+            var router = app.getBean(TransmissionRouter.class);
+            var fallback = router.directed("NET:" + id, "CMARA-LR", kiss,
+                    List.of(router.message("TEST-23", "CMARA-LR", "Fallback reply", false)));
+            assertThat(fallback).containsOnlyKeys(tnc2);
+            assertThat(fallback.get(tnc2).get(5, TimeUnit.SECONDS).state()).isEqualTo("SENT");
+            var results = router.broadcast("NET:" + id,
+                    new Packet("TEST-23", "APANC1", List.of(), ">Mixed routes"));
+            assertThat(results.get(kiss).get(5, TimeUnit.SECONDS).state()).isEqualTo("INCOMPATIBLE_ADDRESS");
+            assertThat(results.get(tnc2).get(5, TimeUnit.SECONDS).state()).isEqualTo("SENT");
+            assertThat(results.get(internet).get(5, TimeUnit.SECONDS).state()).isEqualTo("SENT");
+            assertThat(transports.get(kiss).sent).noneMatch(p -> p.source().equals("TEST-23"));
+        }
+    }
+
+    @Test
     void stripWorkflowLibraryPermissionsRadioAndArchive() throws Exception {
         String id;
         try (var app = start()) {
@@ -136,7 +215,9 @@ class NetWorkflowTest {
             assertThat(json(reader,reader.get("/api/v1/strip-library")).path("canManage").asBoolean()).isFalse();
             assertThat(reader.send("POST","/api/v1/strip-library",Map.of("name","Bed availability","definition",definition,"version",0)).statusCode()).isEqualTo(403);
             assertThat(reader.send("PUT","/api/v1/strip-library/"+template,Map.of("name","Bed availability","definition",definition,"version",0)).statusCode()).isEqualTo(403);
-            String connection=instance(admin);
+            String connection=json(admin, admin.send("POST", "/api/v1/communicationInstances", Map.of(
+                    "type", "KISS_TCP", "enabled", true, "transmitEnabled", true, "host", "127.0.0.1",
+                    "port", 8001, "kissPort", 0, "transmitSpacingMs", 0))).path("configuration").path("id").asText();
             id=net(admin,"STRIP1",connection,false,true);
             app.getBean(CommunicationManager.class).reconcile();
             await(() -> app.getBean(CommunicationManager.class).available(connection));
@@ -153,7 +234,20 @@ class NetWorkflowTest {
             assertThat(q.path("strip").asBoolean()).isTrue();
             assertThat(q.path("fields").size()).isEqualTo(2);
             assertThat(json(admin,admin.get("/api/v1/nets/"+id+"/questions/S1/answers")).get(0).path("answer").asText()).isEqualTo(" /25//");
-            assertThat(admin.send("POST","/api/v1/nets/"+id+"/questions/S1/answers",Map.of("callsign","N1ABC","answer","Lincoln/999//")).statusCode()).isEqualTo(400);
+            String error = "Invalid field 2 (Available). Expected 1 to 2 digits.";
+            var invalid = admin.send("POST","/api/v1/nets/"+id+"/questions/S1/answers",Map.of("callsign","N1ABC","answer","Lincoln/999//"));
+            assertThat(invalid.statusCode()).isEqualTo(400);
+            assertThat(admin.json(invalid).path("message").asText()).isEqualTo(error);
+            incoming(transport,"N1ABC","STRIP1","A S1 Lincoln/999//{B1}");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().equals(":N1ABC    :" + error)));
+            assertThat(transport.sent).anyMatch(p -> p.information().equals(":N1ABC    :ackB1"));
+            incoming(transport,"N1ABC","STRIP1","A S1 Lincoln/25{B2");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().contains("Send only values separated by /")));
+            incoming(transport,"N1ABC","STRIP1","A S1 Lincoln//{B3");
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().contains("Expected 2 values separated by /")));
+            assertThat(json(admin,admin.get("/api/v1/nets/"+id+"/questions/S1/answers")).get(0).path("answer").asText()).isEqualTo(" /25//");
+            incoming(transport,"N1ABC","STRIP1","A S1 Lincoln/24//{B4");
+            await(() -> jdbc.queryForObject("SELECT COUNT(*) FROM net_answer WHERE answer='Lincoln/24//'", Integer.class)==1);
             json(admin,admin.send("POST","/api/v1/nets/"+id+"/questions/S1/answers",Map.of("callsign","N1ABC","answer","Lincoln/ //")));
             json(admin,admin.send("PUT","/api/v1/strip-library/"+template,Map.of("name","Updated availability","definition","BEDS/Other(X)//","version",0)));
             assertThat(json(admin,admin.get("/api/v1/nets/"+id+"/questions")).get(0).path("question").asText()).isEqualTo(definition);
@@ -174,6 +268,7 @@ class NetWorkflowTest {
             incoming(transport,"N1ABC","STRIP1","QL{S4");
             await(()->jdbc.queryForObject("SELECT COUNT(*) FROM net_message WHERE net_id=? AND message=?",Integer.class,id,"QS S2/READY/Status(Y,N)//")>unAnsweredCount);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM net_message WHERE net_id=? AND message=?",Integer.class,id,"QS S1/"+definition)).isEqualTo(answeredCount);
+            await(() -> jdbc.queryForObject("SELECT COUNT(*) FROM net_message WHERE net_id=? AND delivery='PENDING'", Integer.class,id)==0);
             version=json(admin,admin.get("/api/v1/nets/"+id)).path("version").asLong();
             assertThat(admin.send("DELETE","/api/v1/nets/"+id+"?version="+version,Map.of()).statusCode()).isEqualTo(200);
             var pdf=admin.client.send(HttpRequest.newBuilder(admin.base.resolve("/api/v1/completedNets/"+id+"/questionAnswerReports")).GET().build(),HttpResponse.BodyHandlers.ofByteArray());

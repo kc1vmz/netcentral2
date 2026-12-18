@@ -40,7 +40,8 @@ public class CommunicationRepository {
         return jdbc.query("SELECT * FROM communication_instance ORDER BY id", (row, number) -> {
             try {
                 return mapper.readValue(row.getString("configuration"), CommunicationConfig.class)
-                        .identity(row.getString("id"), row.getLong("version"), row.getString("passcode"));
+                        .identity(row.getString("id"), row.getLong("version"), row.getString("passcode"))
+                        .credentials(row.getString("passcode"), row.getString("api_key"));
             } catch (JsonProcessingException invalid) {
                 throw new IllegalStateException("Invalid saved communication configuration");
             }
@@ -58,8 +59,8 @@ public class CommunicationRepository {
     public void save(CommunicationConfig config, String reservation) {
         try {
             jdbc.update(
-                    "MERGE INTO communication_instance (id,version,configuration,passcode,serial_reservation) KEY(id) VALUES(?,?,?,?,?)",
-                    config.id(), config.version(), mapper.writeValueAsString(config), config.passcode(), reservation);
+                    "MERGE INTO communication_instance (id,version,configuration,passcode,serial_reservation,api_key) KEY(id) VALUES(?,?,?,?,?,?)",
+                    config.id(), config.version(), mapper.writeValueAsString(config), config.passcode(), reservation, config.apiKey());
         } catch (JsonProcessingException failure) {
             throw new IllegalStateException("Unable to store communication configuration");
         }

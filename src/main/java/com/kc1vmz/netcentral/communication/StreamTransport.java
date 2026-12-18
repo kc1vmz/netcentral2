@@ -171,6 +171,8 @@ public final class StreamTransport implements CommunicationTransport {
     public void send(Packet packet) throws IOException {
         if (!canTransmit())
             throw new IOException("Transmission unavailable");
+        if (!AprsCallsign.supports(config.type(), packet))
+            throw new IllegalArgumentException("Packet addresses are incompatible with " + config.type());
         if (kenwood != null) { kenwood.send(packet); return; }
         if (config.type().equals("APRS_IS")) {
             Packet wire = new Packet(packet.source(), packet.destination(), List.of("TCPIP*"), packet.information());

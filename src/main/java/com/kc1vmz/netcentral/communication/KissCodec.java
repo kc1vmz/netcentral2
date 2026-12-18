@@ -65,7 +65,7 @@ public final class KissCodec {
     }
 
     public static void validateAddress(String value) {
-        if (!value.matches("[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?"))
+        if (!AprsCallsign.isAx25Address(value))
             throw new IllegalArgumentException("Invalid AX.25 address");
     }
 

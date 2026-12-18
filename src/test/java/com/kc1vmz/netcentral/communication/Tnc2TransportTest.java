@@ -62,12 +62,12 @@ class Tnc2TransportTest {
     }
 
     @Test void tcpReceivesAndSendsCompletePacketsWithAndWithoutPaths() throws Exception {
-        for (String path : List.of("", "WIDE1-1,WIDE2-1")) {
+        for (String path : List.of("", "WIDE1-1,LORAGW-LR")) {
             try (var server = new ServerSocket(0); var executor = Executors.newSingleThreadExecutor()) {
                 var exchange = executor.submit(() -> {
                     try (var socket = server.accept()) {
                         socket.setSoTimeout(5000);
-                        socket.getOutputStream().write("N1ABC>APRS:hello\r".getBytes(StandardCharsets.US_ASCII));
+                        socket.getOutputStream().write("N1ABC-23>APRS:hello\r".getBytes(StandardCharsets.US_ASCII));
                         socket.getOutputStream().flush();
                         BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
                         String ret = reader.readLine();
@@ -78,9 +78,9 @@ class Tnc2TransportTest {
                 var config = new CommunicationConfig("test",0,"TNC2","TNC2_TCP",true,true,"127.0.0.1",server.getLocalPort(),null,null,null,null,null,null,null,path,null);
                 try (var transport = new StreamTransport(config)) {
                     transport.connect();
-                    assertThat(transport.read()).isEqualTo(Packet.parse("N1ABC>APRS:hello"));
-                    transport.send(new Packet("N0CALL","APANC1",List.of(),":N1ABC    :ack12"));
-                    assertThat(exchange.get(5,TimeUnit.SECONDS)).isEqualTo("N0CALL>APANC1"+(path.isEmpty()?"":","+path)+"::N1ABC    :ack12");
+                    assertThat(transport.read()).isEqualTo(Packet.parse("N1ABC-23>APRS:hello"));
+                    transport.send(new Packet("N0CALL-LR","APANC1",List.of(),":N1ABC-23 :ack12"));
+                    assertThat(exchange.get(5,TimeUnit.SECONDS)).isEqualTo("N0CALL-LR>APANC1"+(path.isEmpty()?"":","+path)+"::N1ABC-23 :ack12");
                     assertThatThrownBy(transport::read).isInstanceOf(EOFException.class);
                 }
             }

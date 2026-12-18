@@ -21,12 +21,18 @@ package com.kc1vmz.netcentral.communication;
 */
 
 import org.springframework.context.annotation.Bean;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class TransportConfiguration {
     @Bean
-    public TransportFactory transportFactory() {
-        return StreamTransport::new;
+    public TransportFactory transportFactory(NdjsonTransmissionStore transmissions, PacketHub packets) {
+        var cursors = new ConcurrentHashMap<String, NdjsonTransport.Cursor>();
+        return config -> "NDJSON".equals(config.type())
+                ? new NdjsonTransport(config, transmissions,
+                        cursors.computeIfAbsent(config.id() + ":" + config.serverUrl() + ":" + config.sourceId(), id -> new NdjsonTransport.Cursor()),
+                        recovered -> packets.recovered(config.id(), recovered.packet(), recovered.time()))
+                : new StreamTransport(config);
     }
 }

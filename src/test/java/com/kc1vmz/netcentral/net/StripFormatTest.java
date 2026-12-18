@@ -35,13 +35,16 @@ class StripFormatTest {
         assertThat(answer("####.#","1013.2")).isEqualTo("1013.2//");
         assertThat(answer("AA","MA")).isEqualTo("MA//");
         assertThat(answer("Y,N","Y")).isEqualTo("Y//");
+        assertThat(answer("Y,N","y")).isEqualTo("y//");
+        assertThat(answer("Y,N","n")).isEqualTo("n//");
         assertThat(answer("X","N1ABC-7, City Hall!")).isEqualTo("N1ABC-7, City Hall!//");
         assertThat(answer("NN"," ")).isEqualTo(" //");
         assertThat(StripFormat.answer("T/A(X)/B(NN)//","S1","N1ABC"," / //")).isEqualTo(" / //");
         assertThatThrownBy(()->answer("NN","123")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->answer("###","12")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->answer("AA","A")).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->answer("Y,N","Yes")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->answer("Y,N","Yes")).isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Invalid field 1 (Value). Expected Y or N.");
         assertThatThrownBy(()->answer("X","")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->answer("X","a/b")).isInstanceOf(ResponseStatusException.class);
     }

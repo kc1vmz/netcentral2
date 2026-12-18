@@ -144,3 +144,37 @@ Swagger UI uses your existing session and fetches the session CSRF token for eac
 mutation. Try it out performs real operations with the same role and ownership checks
 as other clients. Generic JSON request bodies may need the detailed contracts in `docs/`.
 No Node.js runtime or build step is required.
+
+
+## NDJSON communication instances
+
+Choose **NDJSON** in Communications, enter the APRS JSON server origin URL, and
+use **Discover feeds** to select one source connection. A server-issued transmission
+key is required; grant it TX permission for that source and enable TX on the server.
+HTTPS is required except for loopback HTTP. Pause the instance to disconnect it.
+The optional digipeater path overrides the packet path. The server controls transmit
+spacing, so client RF spacing does not apply to this type.
+
+Keys use the existing database credential-storage approach and are never returned
+by configuration APIs. Leave the key blank when editing to preserve it. Protect
+and back up the database as credential-bearing data.
+
+Only live receptions enter normal processing. Recovered stream packets appear as
+**Recovered (log only)** in Communications' recent packet observations (the latest
+200 entries, in memory). They do not execute commands, acknowledge messages, update
+positions or last-heard routes, affect traffic counters, or suppress live duplicates.
+A stream history gap is reported; unavailable history is not reconstructed.
+
+A server queue acceptance is not a successful send. Net Central persists the request
+ID before submission, waits for the server's terminal result, and counts a packet as
+sent only after `sent`. Ordered groups stop at a failure or uncertain result and retain
+the confirmed packet count. Individual HTTP requests have 10-second connect/read
+limits; remote queued work has a 10-minute reconciliation window. There is no new
+automatic APRS acknowledgment retry behavior.
+
+After a process interruption, pending NDJSON net messages are reconciled by querying
+the original request ID, never by posting it again. A confirmed result becomes SENT,
+FAILED, or REJECTED; unavailable/expired server evidence becomes UNKNOWN. Messages
+never submitted become DISCARDED. Existing non-NDJSON restart handling remains
+unchanged. Server `sent` confirms its transport write, not reception or an APRS ACK.
+Disconnecting cannot cancel work already accepted by the server.

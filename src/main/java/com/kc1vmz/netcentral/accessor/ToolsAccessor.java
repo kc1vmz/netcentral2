@@ -21,6 +21,7 @@ package com.kc1vmz.netcentral.accessor;
 */
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.kc1vmz.netcentral.communication.AprsCallsign;
 import com.kc1vmz.netcentral.communication.*;
 import com.kc1vmz.netcentral.operations.*;
 
@@ -157,7 +158,7 @@ public class ToolsAccessor {
         var p = event.received().packet();
         if ((!p.source().equals("WLNK") && (!p.source().equals("WLNK-1"))) || p.information().length() < 11 || p.information().charAt(0) != ':')
             return;
-        var session = sessions.get(p.information().substring(1, 10).strip());
+        var session = sessions.get(AprsCallsign.normalize(p.information().substring(1, 10)));
         if (session == null || session.expires.isBefore(Instant.now()))
             return;
         String body = p.information().substring(11);

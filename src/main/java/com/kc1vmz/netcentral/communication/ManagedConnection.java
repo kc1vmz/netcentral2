@@ -22,6 +22,7 @@ package com.kc1vmz.netcentral.communication;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -42,7 +43,7 @@ public final class ManagedConnection {
     }
 
     private record Pending(CommunicationTransport connection, List<Packet> packets,
-            BooleanSupplier permitted, CompletableFuture<Outcome> result) {
+            BooleanSupplier permitted, CompletableFuture<Outcome> result, String requestId) {
     }
 
     private final CommunicationConfig config;
@@ -139,7 +140,7 @@ public final class ManagedConnection {
 
     private void writeLoop() {
         long lastWriteCompleted = 0;
-        long spacingNanos = "APRS_IS".equals(config.type()) ? 0 : TimeUnit.MILLISECONDS.toNanos(config.transmitSpacingMs());
+        long spacingNanos = ("APRS_IS".equals(config.type()) || "NDJSON".equals(config.type())) ? 0 : TimeUnit.MILLISECONDS.toNanos(config.transmitSpacingMs());
         while (!stopping) {
             Pending pending = null;
             int count = 0;
@@ -157,6 +158,7 @@ public final class ManagedConnection {
                             || !pending.permitted().getAsBoolean())
                         break;
                     writingSince = System.nanoTime();
+                    pending.connection().requestId(pending.requestId() + "-" + count);
                     pending.connection().send(packet);
                     lastWriteCompleted = System.nanoTime();
                     outgoing.accept(packet);
@@ -169,20 +171,26 @@ public final class ManagedConnection {
                     pending.result().complete(new Outcome("SENT", count));
                 else {
                     discarded.incrementAndGet();
-                    pending.result().complete(new Outcome(count == 0 ? "DISCARDED" : "PARTIAL", count));
+                    pending.result().complete(new Outcome("NDJSON".equals(config.type()) && writingSince != 0 ? "UNKNOWN" : count == 0 ? "DISCARDED" : "PARTIAL", count));
                 }
             } catch (InterruptedException stop) {
                 if (pending != null) {
                     discarded.incrementAndGet();
-                    pending.result().complete(new Outcome(count == 0 ? "DISCARDED" : "PARTIAL", count));
+                    pending.result().complete(new Outcome("NDJSON".equals(config.type()) && writingSince != 0 ? "UNKNOWN" : count == 0 ? "DISCARDED" : "PARTIAL", count));
                 }
                 Thread.currentThread().interrupt();
                 break;
+            } catch (NdjsonSendException failure) {
+                failed.incrementAndGet();
+                error = failure.getMessage();
+                String outcome = "UNCERTAIN".equals(failure.state()) ? "UNKNOWN" : failure.state();
+                if (pending != null) pending.result().complete(new Outcome(
+                        "UNKNOWN".equals(outcome) ? outcome : count == 0 ? outcome : "PARTIAL", count));
             } catch (Exception failure) {
                 failed.incrementAndGet();
                 error = "Send failed (" + failure.getClass().getSimpleName() + ")";
                 if (pending != null) {
-                    pending.result().complete(new Outcome(count == 0 ? "FAILED" : "PARTIAL", count));
+                    pending.result().complete(new Outcome("NDJSON".equals(config.type()) ? "UNKNOWN" : count == 0 ? "FAILED" : "PARTIAL", count));
                     closeAsync(pending.connection());
                 }
             } finally {
@@ -194,13 +202,17 @@ public final class ManagedConnection {
     }
 
     public synchronized CompletableFuture<Outcome> send(List<Packet> packets, BooleanSupplier permitted) {
+        return send(packets, permitted, UUID.randomUUID().toString());
+    }
+
+    public synchronized CompletableFuture<Outcome> send(List<Packet> packets, BooleanSupplier permitted, String requestId) {
         if (packets.isEmpty() || packets.size() > 50)
             throw new IllegalArgumentException("Send 1 to 50 packets");
         CompletableFuture<Outcome> result = new CompletableFuture<>();
         CommunicationTransport current = connection;
-        if (stopping || current == null || !current.canTransmit() || !state.equals("CONNECTED")) {
+        if (stopping || current == null || !current.canTransmit() || !health().state().equals("CONNECTED")) {
             result.complete(new Outcome("UNAVAILABLE", 0));
-        } else if (!queue.offer(new Pending(current, List.copyOf(packets), permitted, result))) {
+        } else if (!queue.offer(new Pending(current, List.copyOf(packets), permitted, result, requestId))) {
             discarded.incrementAndGet();
             result.complete(new Outcome("QUEUE_FULL", 0));
         }
@@ -233,7 +245,9 @@ public final class ManagedConnection {
     }
 
     public void watchdog() {
-        if (writingSince != 0 && System.nanoTime() - writingSince > TimeUnit.SECONDS.toNanos(5)) {
+        CommunicationTransport current = connection;
+        long limit = current == null ? 5 : current.writeTimeoutSeconds();
+        if (limit > 0 && writingSince != 0 && System.nanoTime() - writingSince > TimeUnit.SECONDS.toNanos(limit)) {
             error = "Send timed out";
             state = "RETRYING";
             Pending pending = active;
@@ -265,8 +279,11 @@ public final class ManagedConnection {
     public Health health() {
         boolean stuck = closeFailed
                 || (stopping && !stopped() && System.nanoTime() - stoppingSince > TimeUnit.SECONDS.toNanos(5));
-        return new Health(stuck ? "STOP_FAILED" : state,
-                stuck ? "Worker has not stopped; replacement is blocked" : error,
+        CommunicationTransport current = connection;
+        String readiness = current != null && (state.equals("CONNECTED") || state.equals("RECEIVE_ONLY")) ? current.readiness() : state;
+        String diagnostic = current == null ? null : current.diagnostic();
+        return new Health(stuck ? "STOP_FAILED" : readiness == null ? state : readiness,
+                stuck ? "Worker has not stopped; replacement is blocked" : diagnostic == null ? error : diagnostic,
                 lastPacket, received.get(), sent.get(), failed.get(), discarded.get(), queue.size());
     }
 }

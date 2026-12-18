@@ -31,6 +31,11 @@ public interface CommunicationTransport extends AutoCloseable {
 
     boolean canTransmit();
 
+    default String readiness() { return canTransmit() ? "CONNECTED" : "RECEIVE_ONLY"; }
+    default String diagnostic() { return null; }
+    default long writeTimeoutSeconds() { return 5; }
+    default void requestId(String id) {}
+
     @Override
     void close();
 }

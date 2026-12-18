@@ -231,6 +231,10 @@ public class ResourceAccessor {
 
     public void beacon(OperationsStore.Entry object) {
         radio.broadcast("OBJECT:" + object.id(), packet(object), object.version());
+        announceLifeline(object);
+    }
+
+    private void announceLifeline(OperationsStore.Entry object) {
         if (object.data().path("type").asText().equals("LIFELINE"))
             Lifelines.view(object.id(), object.data()).forEach((key,value) -> radio.federate("OBJECT:" + object.id(),
                 new com.kc1vmz.netcentral.aprsobject.object.reports.APRSNetCentralLifelineReport(object.id(), key, value), object.version()));
@@ -238,10 +242,28 @@ public class ResourceAccessor {
 
     @Transactional
     public void beacons() {
+        announceObjects(true);
+    }
+
+    @Transactional
+    public void periodicBeacons(Map<String, Long> routes) {
+        store.lock();
+        for (var object : store.list("OBJECT"))
+            if (object.data().path("alive").asBoolean())
+                radio.periodicBeacon("OBJECT:" + object.id(), packet(object), object.version(), routes);
+    }
+
+    @Transactional
+    public void federationAnnouncements() {
+        announceObjects(false);
+    }
+
+    private void announceObjects(boolean includeBeacons) {
         store.lock();
         for (var object : store.list("OBJECT"))
             if (object.data().path("alive").asBoolean()) {
-                beacon(object);
+                if (includeBeacons) beacon(object);
+                else announceLifeline(object);
                 if (store.enabled("federationEnabled") && !object.data().path("type").asText().equals("OBJECT")) {
                     var type = com.kc1vmz.netcentral.aprsobject.enums.ObjectType
                             .valueOf(object.data().path("type").asText());

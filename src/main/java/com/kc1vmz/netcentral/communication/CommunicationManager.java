@@ -23,6 +23,8 @@ package com.kc1vmz.netcentral.communication;
 import jakarta.annotation.PreDestroy;
 import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class CommunicationManager {
     private final CommunicationRepository repository;
+    private final NdjsonTransmissionStore ndjson;
     private final TransportFactory factory;
     private final PacketHub packets;
     private final SerialOwnership serial;
@@ -53,6 +56,13 @@ public class CommunicationManager {
     public CommunicationManager(CommunicationRepository repository, TransportFactory factory, PacketHub packets,
             SerialOwnership serial,
             PlatformTransactionManager transactionManager) {
+        this(repository, factory, packets, serial, transactionManager, null);
+    }
+
+    @Autowired
+    public CommunicationManager(CommunicationRepository repository, TransportFactory factory, PacketHub packets,
+            SerialOwnership serial, PlatformTransactionManager transactionManager, NdjsonTransmissionStore ndjson) {
+        this.ndjson = ndjson;
         this.repository = repository;
         this.factory = factory;
         this.packets = packets;
@@ -140,15 +150,36 @@ public class CommunicationManager {
 
     public synchronized CompletableFuture<ManagedConnection.Outcome> send(String id, List<Packet> packets,
             BooleanSupplier allowed) {
+        return send(id, packets, allowed, null);
+    }
+
+    public synchronized CompletableFuture<ManagedConnection.Outcome> send(String id, List<Packet> packets,
+            BooleanSupplier allowed, String messageId) {
         ManagedConnection worker = workers.get(id);
         if (worker == null)
             return CompletableFuture.completedFuture(new ManagedConnection.Outcome("UNAVAILABLE", 0));
-        long version = worker.config().version();
+        var config = worker.config();
+        if (!supports(config, packets))
+            return CompletableFuture.completedFuture(new ManagedConnection.Outcome("INCOMPATIBLE_ADDRESS", 0));
+        long version = config.version();
+        String requestId = messageId == null ? UUID.randomUUID().toString() : messageId;
+        if ("NDJSON".equals(config.type()) && messageId != null) ndjson.linkMessage(messageId, id, requestId + "-0");
         return worker.send(packets, () -> {
             CommunicationConfig latest = repository.find(id);
             return latest != null && latest.enabled() && latest.transmitEnabled() && latest.version() == version
                     && allowed.getAsBoolean();
-        });
+        }, requestId);
+    }
+
+    static boolean supports(CommunicationConfig config, List<Packet> packets) {
+        for (Packet packet : packets) {
+            if (AprsCallsign.supports(config.type(), packet)) continue;
+            LoggerFactory.getLogger(CommunicationManager.class).info(
+                    "Skipping {} ({}) for incompatible APRS addresses {}>{}",
+                    config.name(), config.id(), packet.source(), packet.destination());
+            return false;
+        }
+        return true;
     }
 
     @PreDestroy

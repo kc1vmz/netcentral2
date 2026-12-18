@@ -42,5 +42,6 @@
         INSERT INTO application_settings VALUES('operations.winlinkProvider','WLNK');
     </sql></changeSet>
     <include file="019-default-strips.xml" relativeToChangelogFile="true"/>
+    <include file="020-ndjson.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
 

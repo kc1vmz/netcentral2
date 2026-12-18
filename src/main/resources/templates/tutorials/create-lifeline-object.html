@@ -40,7 +40,7 @@
 <li><strong>Radio authorization:</strong> Object security governs radio writes independently of web account permissions. Name, lifeline, and component remain protected from radio changes even for an authorized station.</li>
 <li><strong>Symbols:</strong> Suggested APRS symbols are Net Central choices and may be overridden. Review the symbol when changing the lifeline or component; an existing custom selection is preserved.</li>
 <li><strong>Priority objects:</strong> Shelter, EOC, and Medical objects also provide read-only lifeline information. Their lifeline status is Unknown and ETAG is blank; their operational reports do not automatically determine lifeline status. Use a dedicated FEMA Community Lifeline object when you need to maintain these fields.</li>
-<li><strong>Beaconing and federation:</strong> Settings → Announcements controls the beacon interval. When federation is enabled, upgraded Net Central peers can exchange lifeline information through the configured connections.</li>
+<li><strong>Beaconing and federation:</strong> Set the object beacon interval on each communication method. When federation is enabled, upgraded Net Central peers can exchange lifeline information through the configured connections.</li>
 <li><strong>Withdrawal:</strong> For an active object you manage, <strong>Withdraw object</strong> confirms the operation, sends a best-effort withdrawal, and deletes the object and its associated data. This permits callsign reuse; it does not archive the object or confirm that remote stations received the withdrawal.</li>
 </ul></section>
 </th:block></body></html>

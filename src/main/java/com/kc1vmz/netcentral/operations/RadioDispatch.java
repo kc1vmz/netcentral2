@@ -30,7 +30,11 @@ import com.kc1vmz.netcentral.communication.*;
 @Service
 public class RadioDispatch {
     public record Send(String owner, String target, String receiving, List<Packet> packets, boolean broadcast,
-            Long objectVersion) {
+            Long objectVersion, Map<String, Long> periodicRoutes) {
+        public Send(String owner, String target, String receiving, List<Packet> packets, boolean broadcast,
+                Long objectVersion) {
+            this(owner, target, receiving, packets, broadcast, objectVersion, null);
+        }
     }
 
     private final ApplicationEventPublisher events;
@@ -78,6 +82,10 @@ public class RadioDispatch {
         events.publishEvent(new Send(owner, null, null, List.of(packet), true, objectVersion));
     }
 
+    public void periodicBeacon(String owner, Packet packet, Long objectVersion, Map<String, Long> routes) {
+        events.publishEvent(new Send(owner, null, null, List.of(packet), true, objectVersion, Map.copyOf(routes)));
+    }
+
     public record Withdrawal(String owner, Packet packet, List<String> instances) {}
 
     public void withdraw(String owner, Packet packet) {
@@ -123,7 +131,7 @@ public class RadioDispatch {
             for (Packet p : request.packets()) {
                 if (request.owner().startsWith("OBJECT:") && p.information().startsWith(";"))
                     router.rememberObject(request.owner(), p);
-                router.broadcast(request.owner(), p, eligible);
+                router.broadcast(request.owner(), p, eligible, request.periodicRoutes());
             }
         else
             router.directed(request.owner(), request.target(), request.receiving(), request.packets(), eligible);

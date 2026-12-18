@@ -110,19 +110,21 @@ class ProtocolTest {
                     output.write("# local fixture\r\n".getBytes(StandardCharsets.US_ASCII));
                     output.flush();
                     String login = input.readLine();
-                    assertThat(login).contains("user N0CALL pass 12345 vers NetCentralV2", "filter r/0/0/10");
-                    output.write("# logresp N0CALL verified, server LOCAL\r\nN1ABC>APRS:!4903.50N/07201.75W-Test\r\n"
+                    assertThat(login).contains("user N0CALL-LR pass 12345 vers NetCentralV2", "filter r/0/0/10");
+                    output.write("# logresp N0CALL-LR verified, server LOCAL\r\nN1ABC-23>APRS:!4903.50N/07201.75W-Test\r\n"
                             .getBytes(StandardCharsets.US_ASCII));
                     output.flush();
                     return input.readLine();
                 }
             });
-            try (StreamTransport client = new StreamTransport(config("APRS_IS", server.getLocalPort(), true))) {
+            var config = new CommunicationConfig("id", 0, "Test", "APRS_IS", true, true, "127.0.0.1",
+                    server.getLocalPort(), "N0CALL-LR", "12345", "r/0/0/10", null, null, null, null, null, null);
+            try (StreamTransport client = new StreamTransport(config)) {
                 client.connect();
                 assertThat(client.canTransmit()).isTrue();
-                assertThat(client.read().source()).isEqualTo("N1ABC");
-                client.send(new Packet("N0CALL", "APANC1", List.of("WIDE1-1"), ":N1ABC    :hello"));
-                assertThat(exchange.get(5, TimeUnit.SECONDS)).isEqualTo("N0CALL>APANC1,TCPIP*::N1ABC    :hello");
+                assertThat(client.read().source()).isEqualTo("N1ABC-23");
+                client.send(new Packet("N0CALL-LR", "APANC1", List.of("WIDE1-1"), ":N1ABC-23 :hello"));
+                assertThat(exchange.get(5, TimeUnit.SECONDS)).isEqualTo("N0CALL-LR>APANC1,TCPIP*::N1ABC-23 :hello");
             }
         }
     }

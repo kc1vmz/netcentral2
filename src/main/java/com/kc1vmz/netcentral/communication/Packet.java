@@ -41,6 +41,8 @@ public record Packet(String source, String destination, List<String> path, Strin
                 || path.size() > 8 || path.stream().anyMatch(p -> !p.matches("[A-Za-z0-9*-]{1,16}"))) {
             throw new IllegalArgumentException("Invalid APRS packet");
         }
+        source = AprsCallsign.normalize(source);
+        destination = AprsCallsign.normalize(destination);
     }
 
     public String line() {

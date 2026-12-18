@@ -36,6 +36,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,6 +53,11 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -66,6 +72,43 @@ class CommunicationIntegrationTest {
     @AfterEach
     void clearIdentity() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void ndjsonKeyIsRequiredRedactedAndRetainedAcrossEditsAndRestart() throws Exception {
+        String id;
+        String token = "a".repeat(43);
+        try (var app = start()) {
+            register(app);
+            var service = app.getBean(CommunicationService.class);
+            var proposed = new CommunicationConfig(null, 0, "", "NDJSON", false, true,
+                    null, null, null, null, null, null, null, null, null, "", null, 1000,
+                    "https://example.org:8181", UUID.randomUUID().toString(), null, 10);
+            assertThatThrownBy(() -> service.save(null, proposed)).hasMessageContaining("key");
+            var saved = service.save(null, proposed.credentials(null, token)).configuration();
+            id = saved.id();
+            assertThat(saved.apiKey()).isNull();
+            assertThat(saved.transmitSpacingMs()).isZero();
+            assertThat(app.getBean(ObjectMapper.class).writeValueAsString(service.get(id))).doesNotContain(token, "\"apiKey\"");
+            service.save(id, saved);
+            assertThat(app.getBean(CommunicationRepository.class).find(id).apiKey()).isEqualTo(token);
+            var transaction = new TransactionTemplate(app.getBean(PlatformTransactionManager.class));
+            transaction.executeWithoutResult(tx -> TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override public void afterCommit() {
+                            app.getBean(NdjsonTransmissionStore.class).linkMessage("after-commit", id, "request-0");
+                        }
+                    }));
+            assertThat(app.getBean(JdbcTemplate.class).queryForObject(
+                    "SELECT COUNT(*) FROM ndjson_net_delivery WHERE message_id='after-commit'", Integer.class)).isEqualTo(1);
+
+        }
+        try (var app = start()) {
+            identity(app, "root");
+            assertThat(app.getBean(JdbcTemplate.class).queryForObject(
+                    "SELECT COUNT(*) FROM ndjson_net_delivery WHERE message_id='after-commit'", Integer.class)).isEqualTo(1);
+            assertThat(app.getBean(CommunicationRepository.class).find(id).apiKey()).isEqualTo(token);
+        }
     }
 
     @Test
