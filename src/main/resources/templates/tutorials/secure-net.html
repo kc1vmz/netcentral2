@@ -30,7 +30,8 @@
 <li>Open a generated report and verify that it identifies the correct net and operating period.</li>
 <li>If a stop bulletin or object withdrawal needs to be verified, check reception through another APRS client or receiver. Successful archiving confirms the local state change, not reception by every remote station.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>Securing a net cannot cancel packets already accepted by an NDJSON server. They may still transmit after closure. Check the archived delivery results before repeating a message. See <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a>.</p><ul>
 <li><strong>Secure versus closed check-in:</strong> Closed check-in restricts who may join a running net. Secure ends the net and makes its records read-only.</li>
 <li><strong>Participant colors:</strong> Securing ends participation for stations still checked in but preserves their stored status colors. It does not change them to Red or Unknown. A participant who checks out separately is set to White/Unknown.</li>
 <li><strong>Scheduled nets:</strong> A scheduled occurrence also closes automatically at its planned end. Securing it early does not disable future occurrences. To stop future starts, edit the Scheduled entry and clear Enabled, or delete that schedule after confirmation.</li>

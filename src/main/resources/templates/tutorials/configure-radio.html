@@ -38,7 +38,8 @@
 <li>For a transmit test, use a net or object that selects this instance and send a suitable message or beacon. Confirm that <strong>Sent</strong> increases, and verify reception on another station or receiver. A local Sent count alone does not prove reception over the air.</li>
 <li>For a directed message, first hear the destination on an eligible connection. Net Central uses the receiving connection or an eligible recently heard route; a <em>no route</em> result can mean the destination has not been heard, rather than a failed radio interface.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>If your radio is attached to an APRS JSON server, follow <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a> to use that remote source. The server controls transmit spacing.</p><ul>
 <li><strong>Serial ownership:</strong> Give each serial instance its own port. KISS Serial, TNC2 Serial, and Kenwood Serial instances cannot share the same serial device. Close other programs that have the port open. On Linux, the account running Net Central must have permission to access the device.</li>
 <li><strong>Missing ports:</strong> Check the cable, device power, and driver, then reopen the connection dialog to reload the device list. Device names may change after reconnecting hardware.</li>
 <li><strong>Kenwood identity:</strong> Kenwood transmits using the configured MYCALL as the RF source callsign. Do not assume it can substitute every net or object callsign as the source in the same way as a KISS interface. Verify operation with your particular radio model.</li>

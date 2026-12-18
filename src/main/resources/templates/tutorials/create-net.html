@@ -34,7 +34,8 @@
 <li>Check the selected instances on <a th:href="@{/communications}">Communications</a> for received and sent traffic, or ask an administrator to check them. Use another APRS client or receiver to verify the net's beacon or announcement; creating the record alone does not prove delivery.</li>
 <li>If a checked-in participant has a recent usable position, confirm that it appears on the participant map. Check-in alone does not supply a position.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>After <a th:href="@{/help/tutorials/configure-ndjson}">configuring communication via NDJSON</a>, check whether All eligible instances should include the new source. Choose Selected instances to limit the net to specific connections.</p><ul>
 <li><strong>Open versus closed:</strong> Closed check-in restricts admission; it does not mean the net is finished. Use <strong>Secure Net</strong> when operations are complete.</li>
 <li><strong>Duration:</strong> A net created with Now has no scheduled end time. It continues until secured and is restored as a running net after an application restart.</li>
 <li><strong>Editing:</strong> Use <strong>Edit Net</strong> in Details to update the running net. Its callsign cannot be changed there, and editing cannot convert it into a scheduled definition.</li>

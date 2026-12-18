@@ -277,7 +277,9 @@ class LiveViewWorkflowTest {
                     "Priority object radio commands", "General resource object radio commands", "Generic APRS object commands",
                     "href=\"/profile\"", "id=\"logout-form\"", "data-system-administrator=\"true\"")
                     .doesNotContain("href=\"/login\"", "href=\"/register\"");
-            for (String slug : List.of("configure-radio", "configure-internet", "create-net", "schedule-net",
+            assertThat(b.get("/help").body()).contains("Configuring communication via APRS-IS",
+                    "Configuring communication via NDJSON", "/help/tutorials/configure-ndjson");
+            for (String slug : List.of("configure-radio", "configure-internet", "configure-ndjson", "create-net", "schedule-net",
                     "net-messages", "net-questions-and-answers", "secure-net", "check-in-net", "operate-net", "create-priority-object",
                     "create-general-object", "create-lifeline-object", "create-generic-object", "winlink-messages", "nts-radiograms")) {
                 var tutorial = b.get("/help/tutorials/" + slug);
@@ -285,7 +287,11 @@ class LiveViewWorkflowTest {
                 assertThat(tutorial.body()).contains(
                         "href=\"/profile\"", "id=\"logout-form\"", "data-system-administrator=\"true\"")
                         .doesNotContain("href=\"/login\"", "href=\"/register\"", "Back to Tutorials");
-                if (slug.equals("create-lifeline-object")) {
+                if (slug.equals("configure-ndjson")) {
+                    assertThat(tutorial.body()).contains("Description of task", "Prerequisites", "Steps to accomplish",
+                            "Verifying success", "Additional considerations", "Discover feeds", "Transmission key",
+                            "Recovered (log only)", "/help/tutorials/net-messages").doesNotContain("This tutorial is coming soon.");
+                } else if (slug.equals("create-lifeline-object")) {
                     assertThat(tutorial.body()).contains("Creating a FEMA Lifeline object", "Description of task", "Prerequisites",
                             "Steps to accomplish", "Verifying success", "Additional considerations", "ETAG", "/help#lifeline-commands")
                             .doesNotContain("This tutorial is coming soon.");

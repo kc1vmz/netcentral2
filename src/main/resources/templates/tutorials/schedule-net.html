@@ -36,7 +36,8 @@
 <li>Have a station check in and verify the expected welcome message and communication activity. A schedule being Enabled does not prove that the radio or Internet connection is working.</li>
 <li>After the planned end, confirm that the occurrence is available in <a th:href="@{/archives}">Archives</a>. For a repeating schedule, review the Scheduled entry for its next start.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>After <a th:href="@{/help/tutorials/configure-ndjson}">configuring communication via NDJSON</a>, verify the scheduled net selects the intended source and that it will be active and authorized to transmit when the net starts.</p><ul>
 <li><strong>Schedule versus occurrence:</strong> The Scheduled entry is the reusable definition. The Running net entry is one occurrence. Editing the schedule affects future occurrences; editing a running net affects only that net.</li>
 <li><strong>Offline starts:</strong> If Net Central starts after the planned start but before the planned end, it begins the net for the remaining time. If the entire window has elapsed, that occurrence is skipped. A late start does not extend the planned end.</li>
 <li><strong>Callsign conflicts:</strong> An occurrence waits while its callsign is unavailable. If the conflict clears before the planned end, it can run for the remaining time; otherwise it is skipped. Avoid overlapping schedules that require the same callsign.</li>

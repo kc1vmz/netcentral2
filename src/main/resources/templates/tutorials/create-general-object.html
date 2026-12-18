@@ -36,7 +36,8 @@
 <li>From an eligible APRS connection, send R to the object's callsign and verify the returned values. For a radio update test, send a key=value message from an authorized station, then reload the object's details and confirm the change.</li>
 <li>Verify beacon reception using another APRS client or receiver. If needed, ask an administrator to review the selected instances on <a th:href="@{/communications}">Communications</a>.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>After <a th:href="@{/help/tutorials/configure-ndjson}">configuring communication via NDJSON</a>, select the intended source for this object. Set the periodic beacon interval on each instance. Zero disables periodic beacons while changes can still trigger transmissions. The server controls spacing between packets.</p><ul>
 <li><strong>Choosing the right object:</strong> Use this type for flexible named values. Choose Generic APRS Object for a simple location marker, or Shelter/EOC for their predefined operational reports.</li>
 <li><strong>Replacing values:</strong> Adding an existing name overwrites its current value after confirmation. Use the same spelling consistently and verify the result before making further changes.</li>
 <li><strong>Browser versus radio:</strong> Browser edits require object-management permission. Radio writes are governed by Object security rules. If a radio update fails, review the sender's authorization as well as connection and routing availability.</li>

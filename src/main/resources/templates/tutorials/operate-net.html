@@ -45,7 +45,8 @@
 <li>For group messages, ask another participant to verify reception. For questions, use QR with the correct number to review answers; QL should omit questions you have answered.</li>
 <li>After CO, verify the reply says you checked out. The console retains your participation history and sets your color to White/Unknown, while the active participant list no longer includes you.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>Net Central executes commands only from live NDJSON packets. If a command appears only as recovered traffic after a reconnect, verify the current net state before sending it again. See <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a>.</p><ul>
 <li><strong>Command scope:</strong> Always confirm the message destination. A command sent to Net Manager or an object can have different semantics from the same command sent to a net.</li>
 <li><strong>Length:</strong> Keep the complete APRS message, including command and arguments, within your client's supported message limit. Use single-word arguments for T, F, X, E, B, and Y.</li>
 <li><strong>Free text:</strong> S, M, MC, Q, and A include text after the command. Do not append unrelated commands to that text. For A and QR, use a question number belonging to the selected net.</li>

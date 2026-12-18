@@ -35,7 +35,8 @@
 <li>Check the selected instances on <a th:href="@{/communications}">Communications</a>, or ask an administrator to check them, and verify reception of the beacon using another APRS client or receiver. A saved object does not by itself prove remote reception.</li>
 <li>From another APRS station, address <code>?INFO</code> to the object's callsign to request its identifying information and supported queries. Use <code>?CMD</code> for the supported command list, <code>?NCPI</code> for its identifying name/comment information, or <code>?APRSP</code> for its position. Verify a reply through an eligible connection.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>After <a th:href="@{/help/tutorials/configure-ndjson}">configuring communication via NDJSON</a>, select the intended source for this object. Set the periodic beacon interval on each instance. Zero disables periodic beacons while changes can still trigger transmissions. The server controls spacing between packets.</p><ul>
 <li><strong>Object security:</strong> Administrators manage radio update permissions under Settings → Object security. Review those rules before relying on remote updates. Browser management permissions and radio update rules are separate controls.</li>
 <li><strong>Beacon timing:</strong> Set the object beacon interval on each communication method. An eligible connection must be available and allow transmission for outgoing beacons.</li>
 <li><strong>Operational status:</strong> Shelter Active/Stand-by and Open/Closed describe the shelter. They do not replace the object's Active setting, which controls periodic beaconing.</li>

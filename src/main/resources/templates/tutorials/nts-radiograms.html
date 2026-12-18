@@ -37,7 +37,8 @@
 <li>Verify acceptance or delivery through the receiving traffic-handling process when available. The Net Central form does not display live gateway progress or final delivery confirmation.</li>
 <li>Retain the radiogram number and a copy of the submitted information for follow-up. Avoid refreshing the submitted form if the browser offers to resend it.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>For NDJSON, verify the gateway was heard live on an eligible source. An interrupted transmission may have sent only part of the radiogram. Check the confirmed packet count and gateway response before resending to avoid duplicate traffic. See <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a>.</p><ul>
 <li><strong>Check mismatch:</strong> Check must be a plain number equal to the count of nonempty message-word fields. The current tool does not accept a textual prefix in that field.</li>
 <li><strong>APRS length limits:</strong> Each formatted protocol line must fit within 67 characters. Several form fields share one transmitted line, so individually valid fields can still produce a line-length error. Shorten the affected information without losing necessary meaning.</li>
 <li><strong>Protocol formatting:</strong> Net Central generates the QTC and radiogram packet prefixes automatically. Do not enter those prefixes in the form. Backslashes are protocol separators and are rejected in the routing and recipient fields assembled with those separators.</li>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"><body><th:block th:fragment="content">
+<section class="panel"><h2>Description of task</h2>
+<p>Connect Net Central to an APRS JSON server using newline-delimited JSON (NDJSON). Each instance receives and transmits APRS packets through one source connection on that server. For example, you can use a radio attached to another computer running the server.</p></section>
+<section class="panel"><h2>Prerequisites</h2><ul>
+<li>Sign in as an Admin or Sysadmin. Check that the computer running Net Central can reach the server.</li>
+<li>Obtain the server origin URL, including the port if needed, and the name of the source you intend to use. Use HTTPS. HTTP is allowed only for a loopback address on the Net Central host.</li>
+<li>Ask the server administrator to enable transmission for that source and issue a transmission key with permission to use it. NDJSON requires transmission permission even when you only plan to monitor traffic.</li>
+</ul></section>
+<section class="panel"><h2>Steps to accomplish</h2><ol>
+<li><p>Open <a th:href="@{/communications}">Communications</a>, select <strong>Add connection</strong>, and choose <strong>NDJSON</strong> under Type.</p></li>
+<li><p>Choose <strong>Active</strong> to connect when you save, or <strong>Paused</strong> to configure the connection first. NDJSON has no Receive only setting.</p></li>
+<li><p>Enter the <strong>Server URL</strong>, for example <code>https://radio.example.org:8181</code>. Leave off any feed path. Select <strong>Discover feeds</strong>.</p></li>
+<li><p>Under <strong>Source connection</strong>, review the source name, type, and health. Choose the source authorized for your key. If it shows <strong>TX disabled</strong>, have the server administrator enable transmission before proceeding.</p></li>
+<li><p>Enter the server-issued <strong>Transmission key</strong>. When editing the same connection, leave this field blank to keep the saved key.</p></li>
+<li><p>Leave <strong>Digipeater path</strong> blank to preserve the packet path, or supply an override. Set <strong>Object beacon interval (minutes)</strong> for this instance. Zero disables periodic object beacons. Object changes can still trigger a beacon.</p></li>
+<li><p>Select <strong>Save connection</strong>. Find the instance by its server URL and source ID. If you saved it as Paused, select <strong>Resume</strong> when ready.</p></li>
+<li><p>Review <strong>Default communication selection</strong> and the Communications settings of your nets and objects. All eligible instances includes newly added connections. With Selected instances, explicitly select this instance where needed.</p></li>
+</ol></section>
+<section class="panel"><h2>Verifying success</h2><ol>
+<li>Select <strong>Refresh</strong> in Communications and confirm the instance connects. If discovery returned no sources, check the URL, server availability, and source configuration.</li>
+<li>Expand <strong>Recent received packets</strong> and select <strong>Refresh packets</strong>. Look for a new live packet on the chosen instance. Entries marked <strong>Recovered (log only)</strong> are historical traffic.</li>
+<li>To test a directed message, first hear the destination live through this instance. Use a net configured to select this connection and send an appropriate message. Check the delivery result and confirm reception with the destination. If the server rejects transmission, verify the key and the source's TX permission.</li>
+</ol></section>
+<section class="panel"><h2>Additional considerations</h2><ul>
+<li>The server controls transmit spacing. Queue acceptance means the server has the request. <strong>SENT</strong> confirms a transport write. An APRS acknowledgment separately confirms receipt by the destination.</li>
+<li>After a reconnect, recovered packets do not execute commands, trigger acknowledgments, update positions or recently heard routes, or contribute to live traffic counts. Communications keeps the latest 200 observations in memory. A history gap means some packets could not be recovered.</li>
+<li>Pausing disconnects the instance. The server may still transmit work it already accepted. After a restart, Net Central checks submitted net messages by their original request IDs without submitting them again. Review <a th:href="@{/help/tutorials/net-messages}">Send messages to a net</a> before retrying an uncertain transmission.</li>
+<li>Keep the transmission key private and protect database backups that contain saved credentials.</li>
+</ul></section>
+</th:block></body></html>

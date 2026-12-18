@@ -35,11 +35,22 @@
 <li>Ask the recipient to verify the message on their radio or APRS client when practical. A local send or protocol acknowledgment does not prove that a person has read the message.</li>
 <li>For a radio-originated M message, verify the console record and reception by another checked-in participant. For MC, verify it using the net owner's or administrator's console view.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<h3>Delivery through an NDJSON server</h3>
+<p>See <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a> for setup. A server can queue a packet before transmitting it. Check each recipient's result separately.</p>
+<table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>SENT</td><td>The server confirmed a transport write. Reception remains unconfirmed.</td></tr>
+<tr><td>ACKNOWLEDGED</td><td>Net Central received an APRS acknowledgment from the destination.</td></tr>
+<tr><td>NO_ROUTE</td><td>No eligible route was available. Recovered packets cannot establish a route.</td></tr>
+<tr><td>REJECTED</td><td>The server refused the request, or the destination returned an APRS rejection. Check transmission permissions and the recipient's response.</td></tr>
+<tr><td>FAILED</td><td>The send failed. Check connection health and verify whether the recipient received anything.</td></tr>
+<tr><td>UNKNOWN</td><td>The result could not be confirmed, for example because the server no longer has the request record.</td></tr>
+<tr><td>DISCARDED</td><td>The pending NDJSON message was never submitted to the server.</td></tr>
+</tbody></table><ul>
 <li><strong>No route:</strong> Net Central uses a receiving connection or an eligible recently-heard route. Verify the participant has transmitted through an instance selected by the net, that the instance is Active, and that transmission is allowed. Merely adding an expected callsign does not establish a route.</li>
 <li><strong>Participation:</strong> Net-wide sends target currently checked-in stations. Checked-out and expected-only stations are not included. Radio M forwarding does not echo the message back to its sender.</li>
 <li><strong>Net Control:</strong> MC messages are not forwarded to the group and are hidden from non-managing users' message views. This controls application visibility; it does not make the original APRS transmission private.</li>
-<li><strong>Retries and restarts:</strong> Review delivery tracking before manually sending again. Pending outgoing messages are not retained for retransmission after an application restart.</li>
+<li><strong>Retries and restarts:</strong> Review delivery tracking before manually sending again. Net Central does not automatically resend pending messages after restart. For NDJSON it checks the original server request ID to recover the result. Verify uncertain outcomes with the recipient before resending.</li>
 <li><strong>History:</strong> The running monitor shows the latest 200 message entries. After the net is secured, the archive viewer can load additional history and generate the Message Report.</li>
 <li><strong>Archived nets:</strong> Archives are read-only. Select a running net to send new messages.</li>
 <li><strong>Kenwood source:</strong> Kenwood Serial uses its configured MYCALL as the RF source. Consider that identity when verifying how a transmitted message appears on another station.</li>

@@ -27,7 +27,8 @@
 <li>For a transmit test, use a net or object configured to select this instance and send a suitable APRS message or beacon. Confirm that <strong>Sent</strong> increases, then verify reception through another APRS client or the intended recipient. A Sent count records a local send; it does not by itself confirm delivery.</li>
 <li>For directed messages, first receive traffic from the destination through an eligible connection. Net Central preserves its receiving-connection and recently-heard routing rules; an APRS-IS connection alone does not guarantee that a directed message has a route.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>For an APRS JSON server, follow <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a>. That connection uses a server-issued transmission key and a selected source instead of an APRS-IS login.</p><ul>
 <li><strong>Authentication:</strong> Allow transmission does not override the server's authentication result. If you expected CONNECTED but see RECEIVE_ONLY, check the transmission setting, callsign, passcode, and server response.</li>
 <li><strong>Filters and routing:</strong> A filter that excludes a destination's traffic can prevent Net Central from learning a route to that station. Choose a scope that supports your operation without collecting unnecessary traffic.</li>
 <li><strong>Internet versus radio:</strong> Sending to APRS-IS is not proof that a packet was transmitted over RF. Delivery to a radio station depends on the available APRS infrastructure and its forwarding behavior.</li>

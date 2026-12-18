@@ -25,7 +25,8 @@
 <li>After sending status or equipment commands, select the station in Net Monitor and review Participant details.</li>
 <li>After checkout, confirm the participant is checked out and its status color is White/Unknown. Participation history remains recorded.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>On an NDJSON connection, only a live check-in can join the net and establish a return route. If the operator sees only a recovered packet, confirm the connection is live and send a fresh check-in. See <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a>.</p><ul>
 <li><strong>Station identity:</strong> Use the same callsign and SSID throughout the session. Admission rules match callsign roots, but participation and answers are associated with the checked-in station identity.</li>
 <li><strong>Browser check-in and routing:</strong> Checking in through the browser does not prove the station has been heard over APRS. The station should transmit through an eligible connection so directed messages have a usable route.</li>
 <li><strong>Location:</strong> Check-in does not supply position. A participant appears on the map when Net Central has a recent usable position for it.</li>

@@ -36,7 +36,8 @@ public class HelpPageController {
     private static final List<TutorialGroup> GROUPS = List.of(
             new TutorialGroup("Configuration", List.of(
                     new Tutorial("configure-radio", "Configuring communication via radio"),
-                    new Tutorial("configure-internet", "Configuring communication via Internet"))),
+                    new Tutorial("configure-internet", "Configuring communication via APRS-IS"),
+                    new Tutorial("configure-ndjson", "Configuring communication via NDJSON"))),
             new TutorialGroup("Nets", List.of(
                     new Tutorial("create-net", "Create a net"),
                     new Tutorial("schedule-net", "Schedule a net"),

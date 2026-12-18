@@ -43,6 +43,7 @@
 <li>Resume updates if paused. Check the selected question before treating an empty Answers section as a missing response. After securing the net, verify its questions and responses in Archives or Generate Q&amp;A Report.</li>
 </ol></section>
 <section class="panel"><h2>Additional considerations</h2>
+<p>A recovered NDJSON packet cannot record an answer. After a reconnect, check the answers for the question and ask the participant to resend any missing response over a live connection. See <a th:href="@{/help/tutorials/configure-ndjson}">Configuring communication via NDJSON</a>.</p>
 <h3>Choosing strip masks</h3>
 <table><thead><tr><th>Mask</th><th>Accepted value</th></tr></thead><tbody>
 <tr><td>X</td><td>Free text within the strip's character and length limits.</td></tr>

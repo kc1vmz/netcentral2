@@ -32,7 +32,8 @@
 <li>From an eligible APRS connection, request the object's lifeline information using the <a th:href="@{/help#lifeline-commands}">radio command reference</a> and verify the returned fields. Test updates only with accurate information from an authorized station, then reload the details page to verify the result.</li>
 <li>Verify beacon reception using another APRS client or receiver. The object identity contains the callsign; the beacon comment contains the resource name and status. A nonblank ETAG appears only for red or yellow status. A successful local save alone does not confirm remote reception.</li>
 </ol></section>
-<section class="panel"><h2>Additional considerations</h2><ul>
+<section class="panel"><h2>Additional considerations</h2>
+<p>After <a th:href="@{/help/tutorials/configure-ndjson}">configuring communication via NDJSON</a>, select the intended source for this object. Set the periodic beacon interval on each instance. Zero disables periodic beacons while changes can still trigger transmissions. The server controls spacing between packets.</p><ul>
 <li><strong>Create a new object:</strong> Existing general resources and other object types cannot be converted to a FEMA Community Lifeline. A lifeline object's type and callsign cannot be changed after creation.</li>
 <li><strong>Required fields:</strong> Name, status, lifeline, component, and ETAG always remain present. ETAG may be blank. Lifeline and component must be a valid combination.</li>
 <li><strong>Two kinds of status:</strong> The Active checkbox controls periodic beaconing. The lifeline status describes operational impact. Changing one does not change the other.</li>
