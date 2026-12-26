@@ -132,6 +132,7 @@ public class NetPageController {
         ObjectNode options = JsonNodeFactory.instance.objectNode();
         options.put("lat", lat).put("lon", lon);
         options.put("checkinMessage", values.getOrDefault("checkinMessage", ""));
+        if (values.containsKey("bulletinId")) options.put("bulletinId", values.get("bulletinId"));
         options.put("announce", Boolean.parseBoolean(values.getOrDefault("announce", "false")));
         options.put("checkinReminder", Boolean.parseBoolean(values.getOrDefault("checkinReminder", "false")));
         options.put("questionReminder", Boolean.parseBoolean(values.getOrDefault("questionReminder", "false")));

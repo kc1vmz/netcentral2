@@ -5,6 +5,20 @@
   const dialog = document.getElementById('schedule-save-dialog');
   const save = document.getElementById('net-save-button');
   let confirmed = false;
+  const {announce, bulletinId} = form.elements;
+  if (bulletinId) {
+    function updateBulletin() {
+      bulletinId.disabled = announce.value !== 'true';
+      document.getElementById('bulletin-id-field').hidden = bulletinId.disabled;
+    }
+    announce.addEventListener('change', updateBulletin);
+    bulletinId.addEventListener('input', () => {
+      const start = bulletinId.selectionStart;
+      bulletinId.value = bulletinId.value.toUpperCase();
+      bulletinId.setSelectionRange(start, start);
+    });
+    updateBulletin();
+  }
   function schedule() {
     const now = choice.value === 'NOW';
     const fields = form.querySelector('[data-schedule-only]');

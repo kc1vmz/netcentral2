@@ -33,6 +33,15 @@ public final class NetOptions {
     private NetOptions() {
     }
 
+    public static final String DEFAULT_BULLETIN = "BLN0";
+    private static final String BULLETIN = "BLN(?:[0-9][A-Z0-9]{0,5}|[A-Z])";
+
+    public static boolean isStopBulletin(String information, String callsign) {
+        return information.length() >= 11 && information.startsWith(":")
+                && information.substring(1, 10).stripTrailing().matches(BULLETIN)
+                && information.substring(10).equals(":Net " + callsign + " stopped");
+    }
+
     public static ObjectNode validate(JsonNode values) {
         ObjectNode clean = JsonNodeFactory.instance.objectNode();
         for (String field : List.of("participantInviteAllowed", "checkinReminder", "questionReminder", "announce")) {
@@ -40,6 +49,10 @@ public final class NetOptions {
                 throw OperationsStore.bad("Use boolean net options");
             clean.put(field, values.path(field).asBoolean(false));
         }
+        String bulletinId = values.path("bulletinId").asText(DEFAULT_BULLETIN).strip().toUpperCase(java.util.Locale.ROOT);
+        if (!bulletinId.matches(BULLETIN))
+            throw OperationsStore.bad("Use a bulletin ID such as BLN0, BLNA or BLN1NET");
+        clean.put("bulletinId", bulletinId);
         clean.put("checkinMessage",
                 OperationsStore.text(values.path("checkinMessage").asText("Check in with CI"), 67, false));
         if (values.hasNonNull("lat") || values.hasNonNull("lon")) {

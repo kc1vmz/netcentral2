@@ -609,7 +609,7 @@ class OperationsWorkflowTest {
                 String fields = "callsign=" + call + "&name=Test+net&open=true&communicationMode=SELECTED"
                         + "&communicationInstanceIds=" + instance + "&checkinMessage=Welcome+aboard"
                         + "&lat=42.5&lon=-71.3&symbolTableId=%5C&symbolTableCode=z"
-                        + "&announce=" + announce + "&checkinReminder=true";
+                        + "&announce=" + announce + "&bulletinId=bln1net&checkinReminder=true";
                 var saved = b.raw("POST", "/nets/save", fields, "application/x-www-form-urlencoded", b.csrf());
                 assertThat(saved.statusCode()).withFailMessage(saved.body()).isEqualTo(302);
                 String location = saved.headers().firstValue("Location").orElseThrow();
@@ -637,10 +637,10 @@ class OperationsWorkflowTest {
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
                         && p.information().startsWith(";" + call + "   _")));
                 if (announce) {
-                    await(() -> transport.sent.stream().anyMatch(p -> p.information().equals(":BLNNET   :Net " + call + " stopped")));
-                    assertThat(transport.sent.stream().anyMatch(p -> p.information().equals(":BLNNET   :Net " + call + " started"))).isTrue();
+                    await(() -> transport.sent.stream().anyMatch(p -> p.information().equals(":BLN1NET  :Net " + call + " stopped")));
+                    assertThat(transport.sent.stream().anyMatch(p -> p.information().equals(":BLN1NET  :Net " + call + " started"))).isTrue();
                 } else assertThat(transport.sent.stream().anyMatch(p -> p.source().equals(call)
-                        && p.information().startsWith(":BLNNET"))).isFalse();
+                        && p.information().startsWith(":BLN"))).isFalse();
             }
             var invalid = b.raw("POST", "/nets/save", "callsign=NETBAD&name=Bad&communicationMode=SELECTED&lat=91&lon=0",
                     "application/x-www-form-urlencoded", b.csrf());

@@ -71,6 +71,9 @@
 </section>
 <section class="panel net-editor-section" aria-labelledby="net-reminders-heading"><h2 id="net-reminders-heading">Reminders</h2>
 <label>Announce start and stop by bulletin <select name="announce"><option value="false" th:selected="${!options.path('announce').asBoolean(net == null)}">No</option><option value="true" th:selected="${options.path('announce').asBoolean(net == null)}">Yes</option></select></label>
+<label id="bulletin-id-field" th:hidden="${!options.path('announce').asBoolean(net == null)}">Bulletin ID
+<input name="bulletinId" maxlength="9" pattern="BLN([0-9][A-Z0-9]{0,5}|[A-Z])" title="Use BLN0, BLNA or a group ID such as BLN1NET" th:value="${options.path('bulletinId').asText('BLN0')}" th:disabled="${!options.path('announce').asBoolean(net == null)}" required>
+<small>Examples include BLN0, BLNA and BLN1NET.</small></label>
 <label>Remind participants to check out <select name="checkinReminder"><option value="false" th:selected="${!options.path('checkinReminder').asBoolean(net == null)}">No</option><option value="true" th:selected="${options.path('checkinReminder').asBoolean(net == null)}">Yes</option></select></label>
 <label>Question reminder <select name="questionReminder"><option value="false" th:selected="${!options.path('questionReminder').asBoolean()}">No</option><option value="true" th:selected="${options.path('questionReminder').asBoolean()}">Yes</option></select></label>
 

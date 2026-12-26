@@ -112,7 +112,7 @@ public class RadioDispatch {
             if (request.owner().startsWith("NET:")) {
                 String id = request.owner().substring(4);
                 boolean secured = request.packets().stream()
-                        .allMatch(p -> p.information().equals(":BLNNET   :Net " + p.source() + " stopped")
+                        .allMatch(p -> NetOptions.isStopBulletin(p.information(), p.source())
                                 || p.information().startsWith("{ZNNENE") || p.information().matches(":.{9}:NENE.*") || (p.information().startsWith(";")
                                 && p.information().length() > 10 && p.information().charAt(10) == '_'));
                 if (!store.enabled("federationEnabled")

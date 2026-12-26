@@ -108,6 +108,7 @@ public class SchedulePageController {
         var data = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         for (String field : List.of("announce", "checkinReminder", "questionReminder", "participantInviteAllowed"))
             data.put(field, values.containsKey(field));
+        if (values.containsKey("bulletinId")) data.put("bulletinId", values.get("bulletinId"));
         data.put("checkinMessage", values.getOrDefault("checkinMessage", "Check in with CI"));
         data.put("symbolTableId", values.getOrDefault("symbolTableId", "/"));
         data.put("symbolTableCode", values.getOrDefault("symbolTableCode", "n"));
@@ -173,6 +174,7 @@ public class SchedulePageController {
         options.put("lat", lat).put("lon", lon);
         for (String field : List.of("announce", "checkinReminder", "questionReminder", "participantInviteAllowed"))
             options.put(field, Boolean.parseBoolean(values.getOrDefault(field, "false")));
+        if (values.containsKey("bulletinId")) options.put("bulletinId", values.get("bulletinId"));
         options.put("checkinMessage", values.getOrDefault("checkinMessage", ""));
         options.put("symbolTableId", values.getOrDefault("symbolTableId", "/"));
         options.put("symbolTableCode", values.getOrDefault("symbolTableCode", "n"));

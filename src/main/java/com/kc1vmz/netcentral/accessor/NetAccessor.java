@@ -230,9 +230,11 @@ public class NetAccessor {
     }
 
     private void lifecycleBulletin(Net net, boolean started) {
-        if (net.privateNet() || !option(net.id(), "announce")) return;
+        var options = optionsInternal(net.id());
+        if (net.privateNet() || !options.path("announce").asBoolean()) return;
+        String bulletinId = options.path("bulletinId").asText(NetOptions.DEFAULT_BULLETIN);
         events.publishEvent(new RadioDispatch.Send("NET:" + net.id(), null, null,
-                List.of(router.message(net.callsign(), "BLNNET", "Net " + net.callsign()
+                List.of(router.message(net.callsign(), bulletinId, "Net " + net.callsign()
                         + (started ? " started" : " stopped"), false)), true, null));
     }
 
