@@ -8,7 +8,7 @@ mvn -Pdeb clean verify
 
 Requires JDK 21+, Maven, and Maven repository access on the first build. There is no PowerShell, Docker, WSL, Python, dpkg, or native compiler build requirement. Maven uses jdeb 1.14 to build the package; Ant stages LF-terminated text and Java verifies the resulting archive. Normal Maven builds do not create a Debian package.
 
-The output is `target/netcentral-<Maven version>.deb`, for example `netcentral-2.4.1.deb`. No Debian revision or architecture suffix is added. The internal version comes from Maven, and the internal architecture is `all`. The package contains the executable Spring Boot JAR, including all bundled jSerialComm native libraries, not the thin `.jar.original`.
+The output is `target/netcentral-<Maven version>.deb`, for example `netcentral-2.5.0.deb`. No Debian revision or architecture suffix is added. The internal version comes from Maven, and the internal architecture is `all`. The package contains the executable Spring Boot JAR, including all bundled jSerialComm native libraries, not the thin `.jar.original`.
 
 ## Target requirements
 
@@ -19,7 +19,7 @@ The same payload contains native serial libraries for x86, x86-64, ARM variants,
 ## Install and configure
 
 ```sh
-sudo apt install ./netcentral-2.4.1.deb
+sudo apt install ./netcentral-2.5.0.deb
 ```
 
 **Restrict access until the first administrator registers.** Net Central listens on all interfaces by default. The first registered user becomes system administrator. For local setup, decline automatic startup and set NC_BIND_ADDRESS to 127.0.0.1 in /etc/default/netcentral before starting the service. Open the web UI on the selected port and choose Register. Adjust the listener and firewall after registration if remote access is needed.
@@ -33,7 +33,7 @@ printf '%s\n' \
   'netcentral netcentral/port string 8081' \
   'netcentral netcentral/enable boolean false' \
   | sudo debconf-set-selections
-sudo env DEBIAN_FRONTEND=noninteractive apt install ./netcentral-2.4.1.deb
+sudo env DEBIAN_FRONTEND=noninteractive apt install ./netcentral-2.5.0.deb
 ```
 
 Configuration is generated once at `/etc/default/netcentral`, owned by root. It is **not a dpkg conffile**: maintainer scripts create it if missing, preserve existing edits during upgrades, and remove it only on purge. Edit it directly after installation; `dpkg-reconfigure` does not overwrite an existing file. Stop the service before changing directories, move the database yourself, arrange ownership, and restart. The package never migrates databases or recursively changes ownership.
