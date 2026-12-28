@@ -42,5 +42,9 @@ class RadioPolicyTest {
         var policy = new RadioPolicy(store);
         assertThat(policy.classify(mapper.createObjectNode().put("status", actual))).contains("BBS");
         assertThat(policy.classify(mapper.createObjectNode().put("status", "Unrelated"))).doesNotContain("BBS");
+        rule.put("ruleTarget", "DESTINATION");
+        var packet = mapper.createObjectNode().put("destination", actual);
+        assertThat(policy.classify(packet)).contains("BBS");
+        assertThat(policy.classifyObject(packet)).contains("BBS");
     }
 }

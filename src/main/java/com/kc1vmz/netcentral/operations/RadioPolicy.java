@@ -81,7 +81,7 @@ public class RadioPolicy {
         else
             store.version(version, store.require("CLASSIFY", id));
         if (!Set.of("CONTAINS", "EQUALS", "STARTS_WITH", "ENDS_WITH").contains(input.path("ruleType").asText())
-                || !Set.of("STATUS", "COMMENT", "CALLSIGN", "SYMBOL").contains(input.path("ruleTarget").asText())
+                || !Set.of("STATUS", "COMMENT", "CALLSIGN", "SYMBOL", "DESTINATION").contains(input.path("ruleTarget").asText())
                 || !Set.of("UNKNOWN", "STATION", "OBJECT", "WEATHER", "REPEATER", "DIGIPEATER", "IGATE", "IS",
                         "WINLINK_GATEWAY", "DSTAR", "BBS", "MMDVM").contains(input.path("trackedStationType").asText()))
             throw bad("Invalid classification rule");

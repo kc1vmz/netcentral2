@@ -298,6 +298,7 @@ public class ResourceAccessor {
             }
             data.remove(List.of("header", "data"));
             data.put("callsign", id);
+            data.put("destination", p.destination());
             data.put("remote", true);
             data.put("lastHeard", event.received().time().toString());
             var pos = PacketDecoder.coordinate(data.path("lat").asText(null), data.path("lon").asText(null));

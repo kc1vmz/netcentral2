@@ -66,7 +66,7 @@
   const error = document.getElementById('classification-error');
   const apply = document.getElementById('classification-confirm-apply');
   let pending, busy = false;
-  const describe = data => `${data.ruleTarget} ${data.ruleType} ${data.value} → ${data.trackedStationType}`;
+  const describe = data => `${data.ruleTarget === 'DESTINATION' ? 'Software' : data.ruleTarget} ${data.ruleType} ${data.value} → ${data.trackedStationType}`;
   const sortRules=()=>[...list.children].sort((a,b)=>(a.dataset.sort||'').localeCompare(b.dataset.sort||'',undefined,{sensitivity:'base'})||a.textContent.localeCompare(b.textContent)).forEach(row=>list.append(row));
   sortRules();
   const empty = () => { document.getElementById('classification-empty').hidden = list.children.length > 0; };

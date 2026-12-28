@@ -949,6 +949,29 @@ class OperationsWorkflowTest {
     }
 
     @Test
+    void softwareRulesFollowLatestStationAndObjectDestination() throws Exception {
+        try (var app = start()) {
+            var b = user(app, "root");
+            String instance = instance(b, "Radio");
+            var store = app.getBean(OperationsStore.class);
+            var hub = app.getBean(PacketHub.class);
+            String beacon = ";AMBTEST  *041200z4258.12N/07127.12W>Object";
+            hub.receive(instance, new Packet("N1AMB", "APMI06", List.of(), beacon));
+            await(() -> store.find("OBSERVED_OBJECT", "AMBTEST") != null && store.find("STATION", "N1AMB") != null);
+            ok(b, b.send("POST", "/api/v1/trackedStationTypeRules", Map.of("ruleTarget", "DESTINATION",
+                    "ruleType", "EQUALS", "value", "apmi06", "trackedStationType", "DIGIPEATER")));
+            assertThat(b.get("/setup/radio").body()).contains("Software EQUALS APMI06", "value=\"DESTINATION\">Software");
+            assertThat(store.find("STATION", "N1AMB").data().path("types").toString()).contains("DIGIPEATER");
+            assertThat(store.find("OBSERVED_OBJECT", "AMBTEST").data().path("types").toString()).contains("DIGIPEATER");
+            hub.receive(instance, new Packet("N1AMB", "APRS", List.of(), beacon + " updated"));
+            await(() -> store.find("STATION", "N1AMB").data().path("destination").asText().equals("APRS")
+                    && store.find("OBSERVED_OBJECT", "AMBTEST").data().path("destination").asText().equals("APRS"));
+            assertThat(store.find("STATION", "N1AMB").data().path("types").toString()).doesNotContain("DIGIPEATER");
+            assertThat(store.find("OBSERVED_OBJECT", "AMBTEST").data().path("types").toString()).doesNotContain("DIGIPEATER");
+        }
+    }
+
+    @Test
     void observationsRetentionAndFederationCannotOverwriteOwnedState() throws Exception {
         try (var app = start()) {
             var b = user(app, "root");
