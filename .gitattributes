@@ -1,0 +1,2 @@
+installers/apt-debian/** text eol=lf
+installers/linux/*.sh text eol=lf

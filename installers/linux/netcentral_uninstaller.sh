@@ -1,6 +1,10 @@
 #!/bin/bash
 NC_OS=$(uname)
 if [ "$NC_OS" = "Linux" ]; then
+  if [ -e /etc/default/netcentral ] || [ -e /usr/share/netcentral/netcentral.jar ]; then
+    echo "Package-managed Net Central detected. Use apt to upgrade or remove it." >&2
+    exit 1
+  fi
   echo "Welcome to the Net Central UNinstaller for Linux"
 
   # default environment variables
@@ -22,7 +26,7 @@ if [ "$NC_OS" = "Linux" ]; then
   echo Removing environment variables from /etc/environment
   sudo sed -i '/NC_INSTALLATION_DIR/d' /etc/environment
   sudo sed -i '/NC_DB_DIR/d' /etc/environment
-  sudo sed -i '/OSMTC_HTTP_PORT/d' /etc/environment
+  sudo sed -i '/^NC_HTTP_PORT=/d' /etc/environment
 
   echo Removing services
   sudo systemctl stop netcentral
@@ -32,7 +36,9 @@ if [ "$NC_OS" = "Linux" ]; then
 
   if [ -n "${NC_INSTALLATION_DIR+x}" ]; then
     echo Deleting Net Central application
-    sudo rm netcentral*.jar
+    if [ -n "$NC_INSTALLATION_DIR" ] && [ "$NC_INSTALLATION_DIR" != "/" ]; then
+      sudo rm -f -- "$NC_INSTALLATION_DIR"/netcentral-[0-9]*.jar
+    fi
     echo Not deleting ${NC_INSTALLATION_DIR} - delete independently.
   else
     echo Net Central installation directory unknown - delete independently.

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    install)
+        if [ -z "${2:-}" ]; then
+            if grep -q '^[[:space:]]*NC_INSTALLATION_DIR=' /etc/environment 2>/dev/null \
+                || [ -e /etc/systemd/system/netcentral.service ] \
+                || [ -L /etc/systemd/system/netcentral.service ]; then
+                echo "A script-based or custom Net Central installation exists." >&2
+                echo "Remove it separately and preserve its database before installing this package. No automatic migration is provided." >&2
+                exit 1
+            fi
+        fi
+        ;;
+esac

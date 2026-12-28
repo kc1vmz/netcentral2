@@ -89,6 +89,20 @@ You may also use your favorite IDE that supports maven projects, such as VS Code
 
 ## Installation notes
 
+### Debian and Ubuntu
+
+Download the .deb from the release and run the following command in its directory, substituting your release version.
+
+    sudo apt install ./netcentral-2.4.1.deb
+
+Restrict access until you register the first administrator. The default port is 8080. Choose another if APRS Welcome Center already uses it. See the [Debian package guide](installers/apt-debian/README.md) for configuration, upgrades, backups and switching from the Linux script installer.
+
+Build the package from the project root with Maven and JDK 21.
+
+    mvn -Pdeb clean verify
+
+### Script installers
+
 Each release in Github has a netcentral_installer.sh / netcentral_installer.bat file  (also found under the installers directory).
 
 Run the operating system specific version to download, install and configure Net Central properly.
@@ -128,7 +142,7 @@ Net Central is composed of a single JAR file that contains all of the required s
 ### Running Net Central Server
 
 To run the JAR file, specify:  
-    java netcentral-2.4.1.jar
+    java -jar netcentral-2.4.1.jar
 
 
 ## License

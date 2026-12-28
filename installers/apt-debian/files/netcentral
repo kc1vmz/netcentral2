@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+set -a
+. /etc/default/netcentral
+set +a
+: "${JAVA_BIN:=/usr/bin/java}"
+major=$("$JAVA_BIN" -version 2>&1 | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p' | head -n 1)
+case "$major" in ''|*[!0-9]*) echo 'Unable to determine Java version.' >&2; exit 1 ;; esac
+if [ "$major" -lt 21 ]; then echo 'Java 21 or newer is required. Set JAVA_BIN in /etc/default/netcentral.' >&2; exit 1; fi
+cd /var/lib/netcentral
+exec "$JAVA_BIN" --enable-native-access=ALL-UNNAMED \
+    "-Djava.io.tmpdir=$NC_TEMP_DIR" -Dfazecast.jSerialComm.appid=netcentral \
+    -jar /usr/share/netcentral/netcentral.jar "$@"

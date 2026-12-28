@@ -1,0 +1,31 @@
+Template: netcentral/port
+Type: string
+Default: 8080
+Description: HTTP port for Net Central:
+ Choose an unused port between 1024 and 65535. APRS Welcome Center also
+ defaults to 8080. Choose another port if both run on the same host.
+ If the port is already listening, automatic startup will be skipped.
+
+Template: netcentral/database
+Type: string
+Default: /var/lib/netcentral/db
+Description: Database directory:
+ Use an absolute local directory. Existing databases are never deleted by
+ package removal or purge. No migration from the script installer is performed.
+
+Template: netcentral/temporary
+Type: string
+Default: /var/cache/netcentral
+Description: Temporary directory:
+ Use an absolute directory on a filesystem that permits native library loading
+ (not mounted noexec). jSerialComm extracts its native library here.
+
+Template: netcentral/enable
+Type: boolean
+Default: true
+Description: Enable and start Net Central automatically?
+ Net Central listens on all network interfaces. The first registered
+ account becomes system administrator. Restrict access until you register.
+ .
+ Choose no to install the application without starting its systemd service.
+ You can enable it later using systemctl enable --now netcentral.

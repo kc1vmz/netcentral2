@@ -20,6 +20,10 @@
 NC_UPGRADE=N
 NC_OS=$(uname)
 if [ "$NC_OS" = "Linux" ]; then
+  if [ -e /etc/default/netcentral ] || [ -e /usr/share/netcentral/netcentral.jar ]; then
+    echo "Package-managed Net Central detected. Use apt to upgrade or remove it." >&2
+    exit 1
+  fi
   echo "Welcome to the Net Central installer for Linux"
   echo "Copyright (c) 2026 John Rokicki KC1VMZ - Licensed under GPL v3"
   echo "https://www.kc1vmz.com"
