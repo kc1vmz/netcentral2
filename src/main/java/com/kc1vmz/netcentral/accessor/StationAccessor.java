@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.accessor;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kc1vmz.netcentral.communication.*;
@@ -64,6 +65,7 @@ public class StationAccessor {
         for (String field : List.of("name", "description", "status", "voiceFrequency", "equipment", "licenseClass"))
             if (input.has(field))
                 data.put(field, field(input, field, 200, false));
+        if (input.has("digiPathMode")) DigiPath.read(input).save(data);
         if (input.has("tracked")) {
             if (!input.path("tracked").isBoolean())
                 throw bad("tracked must be boolean");
@@ -80,6 +82,7 @@ public class StationAccessor {
         if (store.find("STATION", call) != null)
             throw bad("Station already exists");
         var data = store.mapper().createObjectNode().put("callsign", call).put("tracked", true);
+        if (input.has("digiPathMode")) DigiPath.read(input).save(data);
         // LOOK HERE
         data.set("types", store.mapper().valueToTree(policy.classify(data)));
         return store.saveInternal("STATION", call, "", data);

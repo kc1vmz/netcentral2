@@ -1,0 +1,14 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="picker(mode, path, manager)" data-digi-picker>
+    <label>Digipeater path
+        <select th:name="${manager ? 'netManagerDigiPathMode' : 'digiPathMode'}">
+            <option value="DEFAULT" th:selected="${mode == 'DEFAULT'}">Default (use communication instance)</option>
+            <option value="DIRECT" th:selected="${mode == 'DIRECT'}">Direct (no digipeaters)</option>
+            <option value="CUSTOM" th:selected="${mode == 'CUSTOM'}">Custom</option>
+        </select>
+    </label>
+    <label th:hidden="${mode != 'CUSTOM'}">Custom path
+        <input th:name="${manager ? 'netManagerDigiPath' : 'digiPath'}" th:value="${path}" maxlength="80"
+               placeholder="WIDE1-1,WIDE2-1" autocomplete="off" spellcheck="false" th:required="${mode == 'CUSTOM'}">
+    </label>
+    <script defer th:src="@{/js/digi-path.js}"></script>
+</div>

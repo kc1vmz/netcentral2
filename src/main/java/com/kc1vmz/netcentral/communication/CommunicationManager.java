@@ -129,7 +129,7 @@ public class CommunicationManager {
             ManagedConnection worker = new ManagedConnection(key == null ? config : config.device(key), factory,
                     packet -> packets.receive(config.id(), packet), packet -> packets.sent(
                         config.type().equals("KENWOOD_SERIAL") ? new Packet(config.username(), packet.destination(),
-                            config.digiPath() == null || config.digiPath().isBlank() ? List.of() : List.of(config.digiPath().split(",")), packet.information()) : packet));
+                            packet.forTransport(config).path(), packet.information()) : packet.forTransport(config)));
             workers.put(config.id(), worker);
             worker.start();
         }

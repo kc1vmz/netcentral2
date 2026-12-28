@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.controller;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kc1vmz.netcentral.accessor.AccountAccessor;
@@ -132,6 +133,7 @@ public class NetPageController {
         ObjectNode options = JsonNodeFactory.instance.objectNode();
         options.put("lat", lat).put("lon", lon);
         options.put("checkinMessage", values.getOrDefault("checkinMessage", ""));
+        DigiPath.form(values, options);
         if (values.containsKey("bulletinId")) options.put("bulletinId", values.get("bulletinId"));
         options.put("announce", Boolean.parseBoolean(values.getOrDefault("announce", "false")));
         options.put("checkinReminder", Boolean.parseBoolean(values.getOrDefault("checkinReminder", "false")));

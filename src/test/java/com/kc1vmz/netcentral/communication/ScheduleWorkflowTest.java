@@ -191,7 +191,7 @@ class ScheduleWorkflowTest {
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.body()).contains("Just once", "Every day", "Every week", "Monthly on a specific day", "Monthly on a relative day", "net-position-map", "schedule-save-dialog", "data-symbol-picker").doesNotContain("Private web access");
             assertThat(page.body()).contains("name=\"timezone\"", "value=\"America/New_York\"", "value=\"Europe/London\"", "value=\"Asia/Tokyo\"", "value=\"Australia/Sydney\"", "value=\"UTC\"");
-            String fields="callsign=SCH001&name=Scheduled+test&type=DAILY&timezone=UTC&firstStart=2030-01-01T12%3A00&durationHours=2&open=true&enabled=true&communicationMode=ALL&lat=42&lon=-71&checkinMessage=Welcome&announce=true&bulletinId=blna&checkinReminder=true&questionReminder=true&participantInviteAllowed=true&symbolTableId=%2F&symbolTableCode=n";
+            String fields="callsign=SCH001&name=Scheduled+test&type=DAILY&timezone=UTC&firstStart=2030-01-01T12%3A00&durationHours=2&open=true&enabled=true&communicationMode=ALL&lat=42&lon=-71&checkinMessage=Welcome&announce=true&digiPathMode=DIRECT&bulletinId=blna&checkinReminder=true&questionReminder=true&participantInviteAllowed=true&symbolTableId=%2F&symbolTableCode=n";
             for (String invalid : List.of("0", "-1", "1.5", "169")) {
                 assertThat(b.raw("POST","/schedules/save",fields.replace("durationHours=2","durationHours="+invalid),
                     "application/x-www-form-urlencoded",b.csrf()).statusCode()).isEqualTo(400);
@@ -206,6 +206,7 @@ class ScheduleWorkflowTest {
             assertThat(options.path("lat").asDouble()).isEqualTo(42);
             assertThat(options.path("announce").asBoolean()).isTrue();
             assertThat(options.path("bulletinId").asText()).isEqualTo("BLNA");
+            assertThat(options.path("digiPathMode").asText()).isEqualTo("DIRECT");
             assertThat(options.path("participantInviteAllowed").asBoolean()).isTrue();
             var editPage=b.get("/schedules/"+id+"/edit");
             assertThat(editPage.statusCode()).isEqualTo(200);

@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.operations;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -53,6 +54,7 @@ public final class NetOptions {
         if (!bulletinId.matches(BULLETIN))
             throw OperationsStore.bad("Use a bulletin ID such as BLN0, BLNA or BLN1NET");
         clean.put("bulletinId", bulletinId);
+        DigiPath.read(values).save(clean);
         clean.put("checkinMessage",
                 OperationsStore.text(values.path("checkinMessage").asText("Check in with CI"), 67, false));
         if (values.hasNonNull("lat") || values.hasNonNull("lon")) {

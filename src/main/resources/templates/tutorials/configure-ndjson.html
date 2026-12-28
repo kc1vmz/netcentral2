@@ -13,7 +13,8 @@
 <li><p>Enter the <strong>Server URL</strong>, for example <code>https://radio.example.org:8181</code>. Leave off any feed path. Select <strong>Discover feeds</strong>.</p></li>
 <li><p>Under <strong>Source connection</strong>, review the source name, type, and health. Choose the source authorized for your key. If it shows <strong>TX disabled</strong>, have the server administrator enable transmission before proceeding.</p></li>
 <li><p>Enter the server-issued <strong>Transmission key</strong>. When editing the same connection, leave this field blank to keep the saved key.</p></li>
-<li><p>Leave <strong>Digipeater path</strong> blank to preserve the packet path, or supply an override. Set <strong>Object beacon interval (minutes)</strong> for this instance. Zero disables periodic object beacons. Object changes can still trigger a beacon.</p></li>
+<li><p>Set the instance's default <strong>Digipeater path</strong> or leave it blank to preserve the packet path. Direct clears the path and Custom replaces it before Net Central submits the packet to the server. For beacons, check the net or object. For directed messages, check the destination station. See the <a th:href="@{/help/tutorials/configure-radio#digipeater-paths}">digipeater path settings</a>.</p></li>
+<li><p>Set <strong>Object beacon interval (minutes)</strong> for this instance. Zero disables periodic object beacons. Object changes can still trigger a beacon.</p></li>
 <li><p>Select <strong>Save connection</strong>. Find the instance by its server URL and source ID. If you saved it as Paused, select <strong>Resume</strong> when ready.</p></li>
 <li><p>Review <strong>Default communication selection</strong> and the Communications settings of your nets and objects. All eligible instances includes newly added connections. With Selected instances, explicitly select this instance where needed.</p></li>
 </ol></section>

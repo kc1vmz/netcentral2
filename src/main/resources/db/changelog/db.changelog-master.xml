@@ -43,5 +43,9 @@
     </sql></changeSet>
     <include file="019-default-strips.xml" relativeToChangelogFile="true"/>
     <include file="020-ndjson.xml" relativeToChangelogFile="true"/>
+    <changeSet id="021-net-manager-digi-path" author="netcentral"><sql>
+        INSERT INTO application_settings VALUES('operations.netManagerDigiPathMode','DEFAULT');
+        INSERT INTO application_settings VALUES('operations.netManagerDigiPath','');
+    </sql></changeSet>
 </databaseChangeLog>
 

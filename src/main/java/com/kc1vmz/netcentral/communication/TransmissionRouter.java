@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.communication;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.operations.OperationsStore;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,15 +40,28 @@ public class TransmissionRouter {
     private final CommunicationManager manager;
     private final PacketHub received;
     private final JdbcTemplate jdbc;
+    private final OperationsStore store;
     private final Map<String, Packet> beacons = new LinkedHashMap<>();
 
     public TransmissionRouter(RoutingService routing, CommunicationRepository instances, CommunicationManager manager,
-            PacketHub received, JdbcTemplate jdbc) {
+            PacketHub received, JdbcTemplate jdbc, OperationsStore store) {
+        this.store = store;
         this.routing = routing;
         this.instances = instances;
         this.manager = manager;
         this.received = received;
         this.jdbc = jdbc;
+    }
+
+    private DigiPath path(String kind, String id) {
+        var entry = store.find(kind, id);
+        return entry == null ? new DigiPath("DEFAULT", "") : DigiPath.read(entry.data());
+    }
+
+    public Packet ownerPath(String owner, Packet packet) {
+        if (owner != null && owner.startsWith("NET:")) return path("NET_OPTIONS", owner.substring(4)).apply(packet);
+        if (owner != null && owner.startsWith("OBJECT:")) return path("OBJECT", owner.substring(7)).apply(packet);
+        return packet;
     }
 
     public Map<String, CompletableFuture<ManagedConnection.Outcome>> broadcast(String owner, Packet packet) {
@@ -62,6 +76,7 @@ public class TransmissionRouter {
     public Map<String, CompletableFuture<ManagedConnection.Outcome>> broadcast(String owner, Packet packet,
             BooleanSupplier eligible, Map<String, Long> periodicRoutes) {
         Map<String, CompletableFuture<ManagedConnection.Outcome>> results = new LinkedHashMap<>();
+        packet = ownerPath(owner, packet);
         for (CommunicationConfig c : instances.all()) {
             if (c.enabled() && c.transmitEnabled() && periodicAllowed(c, periodicRoutes)
                     && routing.permits(owner, c.id()))
@@ -101,18 +116,21 @@ public class TransmissionRouter {
 
     public Map<String, CompletableFuture<ManagedConnection.Outcome>> directed(String owner, String destination,
             String receivingInstance, List<Packet> packets, BooleanSupplier eligible, String messageId) {
+        var override = path("STATION", AprsCallsign.normalize(destination));
+        var outgoing = packets.stream().map(override::apply).toList();
         String id = directedInstance(owner, destination, receivingInstance,
-                config -> CommunicationManager.supports(config, packets));
+                config -> CommunicationManager.supports(config, outgoing));
         if (id == null)
             return Map.of();
         return Map.of(id, messageId == null
-                ? manager.send(id, packets, () -> routing.permits(owner, id) && eligible.getAsBoolean())
-                : manager.send(id, packets, () -> routing.permits(owner, id) && eligible.getAsBoolean(), messageId));
+                ? manager.send(id, outgoing, () -> routing.permits(owner, id) && eligible.getAsBoolean())
+                : manager.send(id, outgoing, () -> routing.permits(owner, id) && eligible.getAsBoolean(), messageId));
     }
 
     public boolean canDirect(String owner, String source, String destination) {
+        var probe = path("STATION", AprsCallsign.normalize(destination)).apply(new Packet(source, "APANC1", List.of(), ">"));
         return directedInstance(owner, destination, null,
-                config -> AprsCallsign.supports(config.type(), source, "APANC1")) != null;
+                config -> AprsCallsign.supports(config.type(), probe)) != null;
     }
 
     private String directedInstance(String owner, String destination, String receivingInstance,
@@ -173,9 +191,10 @@ public class TransmissionRouter {
         // Identity resolver discovery explicitly falls back to all usable instances, irrespective
         // of the default selection. Other directed messages retain their route policy.
         Map<String, CompletableFuture<ManagedConnection.Outcome>> fallback = new LinkedHashMap<>();
+        var outgoing = packets.stream().map(path("STATION", AprsCallsign.normalize(to))::apply).toList();
         for (CommunicationConfig config : instances.all()) {
             if (config.enabled() && config.transmitEnabled() && manager.available(config.id()))
-                fallback.put(config.id(), manager.send(config.id(), packets, () -> {
+                fallback.put(config.id(), manager.send(config.id(), outgoing, () -> {
                     var current = instances.find(config.id());
                     return current != null && current.enabled() && current.transmitEnabled();
                 }));
@@ -207,7 +226,7 @@ public class TransmissionRouter {
         if (beacon.information().length() < 11 || !beacon.information().startsWith(";"))
             throw new IllegalArgumentException("Invalid object beacon");
         if (beacon.information().charAt(10) == '*') {
-            beacons.put(owner, beacon);
+            beacons.put(owner, ownerPath(owner, beacon));
             if (beacons.size() > 1000)
                 beacons.remove(beacons.keySet().iterator().next());
         } else if (beacon.information().charAt(10) == '_')

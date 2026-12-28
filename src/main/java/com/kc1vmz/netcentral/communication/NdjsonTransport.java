@@ -321,9 +321,7 @@ public final class NdjsonTransport implements CommunicationTransport {
     @Override public boolean canTransmit() { return !closed && config.transmitEnabled() && txProblem == null; }
 
     @Override public void send(Packet original) throws IOException {
-        String packet = new Packet(original.source(), original.destination(),
-                config.digiPath() == null || config.digiPath().isBlank() ? original.path() : List.of(config.digiPath().split(",")),
-                original.information()).line();
+        String packet = original.forTransport(config).line();
         String id = requestId == null ? UUID.randomUUID().toString() : requestId;
         requestId = null;
         String endpoint = server + "api/v1/aprs/tx#" + config.sourceId();

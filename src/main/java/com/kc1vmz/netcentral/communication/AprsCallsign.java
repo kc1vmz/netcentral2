@@ -53,7 +53,8 @@ public final class AprsCallsign {
     }
 
     static boolean supports(String transport, Packet packet) {
-        return supports(transport, packet.source(), packet.destination());
+        return supports(transport, packet.source(), packet.destination())
+                && (!packet.overridePath() || !usesAx25(transport) || packet.path().stream().allMatch(AprsCallsign::isAx25Address));
     }
 
     static boolean supports(String transport, String source, String destination) {

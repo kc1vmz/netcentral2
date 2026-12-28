@@ -46,6 +46,27 @@ class ProtocolTest {
     }
 
     @Test
+    void pathOverridesArePerPacketAndNeverReplaceTheInternetPath() {
+        var packet = Packet.parse("N0CALL>APANC1:>Ready");
+        var custom = new DigiPath("CUSTOM", "wide1-1, w1abc-2").apply(packet);
+        var direct = new DigiPath("DIRECT", "").apply(packet);
+        for (String type : List.of("TNC2_TCP", "TNC2_SERIAL", "KISS_TCP", "KISS_SERIAL", "NDJSON", "KENWOOD_SERIAL")) {
+            var radio = config(type, 8001, true);
+            assertThat(custom.forTransport(radio).line()).isEqualTo("N0CALL>APANC1,WIDE1-1,W1ABC-2:>Ready");
+            assertThat(direct.forTransport(radio).line()).isEqualTo("N0CALL>APANC1:>Ready");
+            assertThat(packet.forTransport(radio).line()).isEqualTo("N0CALL>APANC1,WIDE1-1:>Ready");
+        }
+        assertThat(custom.forTransport(config("APRS_IS", 14580, true)).path()).containsExactly("TCPIP*");
+        var textOnly = new DigiPath("CUSTOM", "LORAGW-LR").apply(packet);
+        assertThat(AprsCallsign.supports("KISS_TCP", textOnly)).isFalse();
+        assertThat(AprsCallsign.supports("KENWOOD_SERIAL", textOnly)).isFalse();
+        assertThat(AprsCallsign.supports("TNC2_TCP", textOnly)).isTrue();
+        for (String invalid : List.of("", "WIDE1-1,", "WIDE1-1*", "tcpip", "TCPXX", "qAR",
+                "WIDE 1", "A,B,C,D,E,F,G,H,I", "N1ABC:bad"))
+            assertThatThrownBy(() -> new DigiPath("CUSTOM", invalid)).hasMessageContaining("digipeater");
+    }
+
+    @Test
     void kissRoundTripHandlesEscapedPortAndPartialFrames() {
         Packet original = new Packet("N0CALL-15", "APANC1", List.of("WIDE1-1", "N1ABC*"),
                 ":N2ABC    :hello" + (char) 0xc0 + (char) 0xdb + (char) 0x1c);

@@ -62,6 +62,12 @@ class KenwoodSessionTest {
             assertThat(packet.information()).isEqualTo(":NET001   :CI{1");
             radio.receive("N3ABC>APANC1:\r");radio.receive("!4258.00N/07127.00W>test\r");
             assertThat(session.read().source()).isEqualTo("N3ABC");
+            var outgoing = new Packet("NET001", "APANC1", List.of(), ">Test");
+            session.send(new DigiPath("CUSTOM", "w1abc-1").apply(outgoing));
+            session.send(new DigiPath("DIRECT", "").apply(outgoing));
+            session.send(outgoing);
+            assertThat(radio.commands).endsWith("UNPROTO APANC1 VIA W1ABC-1", "CONVERS",
+                    "UNPROTO APANC1", "CONVERS", "UNPROTO APANC1 VIA WIDE1-1,WIDE2-1", "CONVERS");
             assertThatThrownBy(()->session.send(new Packet("NET001","APANC1",List.of(),"bad\003payload"))).isInstanceOf(IOException.class);
         }
     }

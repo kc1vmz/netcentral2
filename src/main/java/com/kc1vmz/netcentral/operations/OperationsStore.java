@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.operations;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kc1vmz.netcentral.accessor.AccountAccessor;
@@ -204,6 +205,10 @@ public class OperationsStore {
             String key = item.getKey(), value = item.getValue();
             if (!current.containsKey(key) || value == null)
                 throw bad("Unknown setting");
+            if (key.equals("netManagerDigiPathMode") || key.equals("netManagerDigiPath")) {
+                current.put(key, value);
+                continue;
+            }
             if (key.equals("netManagerLatitude") || key.equals("netManagerLongitude")) {
                 if (!value.isBlank()) {
                     try {
@@ -246,6 +251,8 @@ public class OperationsStore {
             throw bad("Select a local owner for Net Manager-created nets");
         if (current.get("netManagerLatitude").isBlank() != current.get("netManagerLongitude").isBlank())
             throw bad("Provide both Net Manager latitude and longitude");
+        var path = new DigiPath(current.get("netManagerDigiPathMode"), current.get("netManagerDigiPath"));
+        current.put("netManagerDigiPath", path.path());
         for (var item : current.entrySet())
             jdbc.update("UPDATE application_settings SET setting_value=? WHERE setting_key=?", item.getValue(),
                     "operations." + item.getKey());

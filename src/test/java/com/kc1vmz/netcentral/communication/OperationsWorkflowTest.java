@@ -201,7 +201,10 @@ class OperationsWorkflowTest {
             app.getBean(CommunicationManager.class).reconcile();
             await(() -> app.getBean(CommunicationManager.class).available(instance));
             var transport=app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports.get(instance);
-            var created=ok(b,b.send("POST","/api/v1/APRSObjects/requests",object(instance)));
+            var shelter = new java.util.HashMap<String, Object>(object(instance));
+            shelter.put("digiPathMode", "CUSTOM");
+            shelter.put("digiPath", "wide1-1, wide2-1");
+            var created=ok(b,b.send("POST","/api/v1/APRSObjects/requests",shelter));
             ok(b,b.send("POST","/api/v1/accessControlLists/SHEL01",Map.of("type","STATION","callsignChecked","N1ABC","allowed",true)));
             var page=b.get("/objects/SHEL01");
             assertThat(page.statusCode()).withFailMessage(page.body()).isEqualTo(200);
@@ -209,14 +212,16 @@ class OperationsWorkflowTest {
             var removed=b.raw("POST","/objects/SHEL01/withdraw","version="+created.path("version").asLong(),"application/x-www-form-urlencoded",b.csrf());
             assertThat(removed.statusCode()).isEqualTo(302);
             assertThat(removed.headers().firstValue("Location").orElse("")).endsWith("/explorer");
-            await(() -> transport.sent.stream().anyMatch(p -> p.information().startsWith(";SHEL01   _")));
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().startsWith(";SHEL01   _")
+                    && p.path().equals(List.of("WIDE1-1", "WIDE2-1"))));
             var store=app.getBean(OperationsStore.class);
             assertThat(store.find("OBJECT","SHEL01")).isNull();
             assertThat(store.list("ACL")).isEmpty();
             assertThat(app.getBean(RoutingService.class).load("OBJECT:SHEL01").owner()).isEqualTo("DEFAULT");
             ok(b,b.send("POST","/api/v1/APRSObjects/requests",object(instance)));
             String owner=get(b,"/api/v1/users").get(0).path("id").asText();
-            ok(b,b.send("PUT","/api/v1/configurations",Map.of("netManagerEnabled","true","netManagerCallsign","NETMGR","netManagerOwner",owner,"netManagerLatitude","42","netManagerLongitude","-71")));
+            ok(b,b.send("PUT","/api/v1/configurations",Map.of("netManagerEnabled","true","netManagerCallsign","NETMGR","netManagerOwner",owner,"netManagerLatitude","42","netManagerLongitude","-71","netManagerDigiPathMode","DIRECT")));
+            assertThat(store.find("OBJECT","NETMGR").data().path("digiPathMode").asText()).isEqualTo("DIRECT");
             long version=store.find("OBJECT","NETMGR").version();
             ok(b,b.send("DELETE","/api/v1/APRSObjects/NETMGR?version="+version,Map.of()));
             assertThat(store.enabled("netManagerEnabled")).isFalse();
@@ -609,7 +614,7 @@ class OperationsWorkflowTest {
                 String fields = "callsign=" + call + "&name=Test+net&open=true&communicationMode=SELECTED"
                         + "&communicationInstanceIds=" + instance + "&checkinMessage=Welcome+aboard"
                         + "&lat=42.5&lon=-71.3&symbolTableId=%5C&symbolTableCode=z"
-                        + "&announce=" + announce + "&bulletinId=bln1net&checkinReminder=true";
+                        + "&announce=" + announce + "&bulletinId=bln1net&checkinReminder=true&digiPathMode=CUSTOM&digiPath=wide2-2";
                 var saved = b.raw("POST", "/nets/save", fields, "application/x-www-form-urlencoded", b.csrf());
                 assertThat(saved.statusCode()).withFailMessage(saved.body()).isEqualTo(302);
                 String location = saved.headers().firstValue("Location").orElseThrow();
@@ -619,23 +624,30 @@ class OperationsWorkflowTest {
                 assertThat(options.path("symbolTableId").asText()).isEqualTo("\\");
                 assertThat(options.path("lat").asDouble()).isEqualTo(42.5);
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
-                        && p.information().startsWith(";" + call + "   *")
+                        && p.path().equals(List.of("WIDE2-2")) && p.information().startsWith(";" + call + "   *")
                         && p.information().contains("4230.00N\\07118.00Wz")));
                 packet(app, instance, "N2ABC", ">Ready " + call);
+                if (announce) {
+                    await(() -> app.getBean(OperationsStore.class).find("STATION", "N2ABC") != null);
+                    assertThat(b.get("/stations/N2ABC").body()).contains("Edit digipeater path");
+                    assertThat(b.raw("POST", "/stations/N2ABC/digipeater-path",
+                            "previousMode=DEFAULT&digiPathMode=CUSTOM&digiPath=w1abc-1",
+                            "application/x-www-form-urlencoded", b.csrf()).statusCode()).isEqualTo(302);
+                }
                 await(() -> !app.getBean(PacketHub.class).recent("N2ABC").isEmpty());
                 ok(b, b.send("POST", "/api/v1/nets/" + id + "/participants/N2ABC", Map.of()));
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
-                        && p.information().contains(":N2ABC    :Welcome aboard")));
+                        && p.path().equals(List.of("W1ABC-1")) && p.information().contains(":N2ABC    :Welcome aboard")));
                 command(app, instance, "N1ABC", call, "CI");
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
-                        && p.information().contains(":N1ABC    :Welcome aboard")));
+                        && !p.overridePath() && p.information().contains(":N1ABC    :Welcome aboard")));
                 app.getBean(NetAccessor.class).reminders();
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
                         && p.information().contains("Please check out")));
                 long version = get(b, "/api/v1/nets/" + id).path("version").asLong();
                 ok(b, b.send("DELETE", "/api/v1/nets/" + id + "?version=" + version, Map.of()));
                 await(() -> transport.sent.stream().anyMatch(p -> p.source().equals(call)
-                        && p.information().startsWith(";" + call + "   _")));
+                        && p.path().equals(List.of("WIDE2-2")) && p.information().startsWith(";" + call + "   _")));
                 if (announce) {
                     await(() -> transport.sent.stream().anyMatch(p -> p.information().equals(":BLN1NET  :Net " + call + " stopped")));
                     assertThat(transport.sent.stream().anyMatch(p -> p.information().equals(":BLN1NET  :Net " + call + " started"))).isTrue();
@@ -945,6 +957,39 @@ class OperationsWorkflowTest {
                 await(() -> get(b, "/api/v1/trackedStations/" + call).path("data").path("status").asText().equals("Online"));
                 assertThat(get(b, "/api/v1/trackedStations/" + call).path("data").path("types").toString()).contains(expected);
             }
+        }
+    }
+
+    @Test
+    void stationPathIsAdministrativeAndScopedToOneHeardSsid() throws Exception {
+        try (var app = start()) {
+            var admin = user(app, "path-admin");
+            var other = user(app, "path-user");
+            String instance = instance(admin, "Radio");
+            ok(admin, admin.send("PUT", "/api/v1/communicationRoutes/DEFAULT",
+                    Map.of("version", 0, "mode", "SELECTED", "instanceIds", List.of(instance))));
+            var manager = app.getBean(CommunicationManager.class);
+            manager.reconcile();
+            await(() -> manager.available(instance));
+            var transport = app.getBean(CommunicationIntegrationTest.FakeFactory.class).transports.get(instance);
+            var store = app.getBean(OperationsStore.class);
+            packet(app, instance, "N1ABC-7", ">Radio");
+            packet(app, instance, "N1ABC", ">Base");
+            await(() -> store.find("STATION", "N1ABC-7") != null && store.find("STATION", "N1ABC") != null);
+            String url = "/stations/N1ABC-7/digipeater-path";
+            String fields = "previousMode=DEFAULT&digiPathMode=DIRECT";
+            String mime = "application/x-www-form-urlencoded";
+            assertThat(other.get("/stations/N1ABC-7").body()).doesNotContain("Edit digipeater path");
+            assertThat(other.raw("POST", url, fields, mime, other.csrf()).statusCode()).isEqualTo(403);
+            assertThat(admin.raw("POST", url, fields, mime, admin.csrf()).statusCode()).isEqualTo(302);
+            var router = app.getBean(TransmissionRouter.class);
+            for (String call : List.of("N1ABC-7", "N1ABC"))
+                assertThat(router.directed("DEFAULT", call, instance,
+                        List.of(router.acknowledgement("NET001", call, "42")))).containsOnlyKeys(instance);
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().endsWith(":ack42") && p.overridePath()));
+            await(() -> transport.sent.stream().anyMatch(p -> p.information().endsWith(":ack42") && !p.overridePath()));
+            assertThat(transport.sent.stream().filter(Packet::overridePath).map(Packet::information))
+                    .containsExactly(":N1ABC-7  :ack42");
         }
     }
 

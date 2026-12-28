@@ -6,7 +6,23 @@
 <section class="panel"><h2>General Information</h2><dl class="resource-facts">
 <th:block th:each="field : ${stationDetails.properties()}" th:if="${field.key != 'lat' and field.key != 'lon'}"><dt data-field-label th:text="${field.key}"></dt><dd th:attr="data-field=${field.key},data-value=${field.value.toString()}" th:text="${field.value.asText(field.value.toString())}"></dd></th:block>
 <th:block th:if="${stationDetails.has('lon') or stationDetails.has('lat')}"><dt>Location</dt><dd th:text="|${stationDetails.path('lon').asText('Unknown')}, ${stationDetails.path('lat').asText('Unknown')}|"></dd></th:block>
-<dt>Ignored</dt><dd th:text="${ignored ? 'Yes' : 'No'}"></dd></dl></section>
+<dt>Ignored</dt><dd th:text="${ignored ? 'Yes' : 'No'}"></dd>
+<th:block th:if="${canEditPath}">
+<dt>Digipeater path</dt><dd th:text="${station.data.path('digiPathMode').asText('DEFAULT') == 'CUSTOM' ? station.data.path('digiPath').asText() : station.data.path('digiPathMode').asText('DEFAULT')}"></dd>
+</th:block></dl>
+<div th:if="${canEditPath}" class="dialog-actions" th:with="mode=${station.data.path('digiPathMode').asText('DEFAULT')},path=${station.data.path('digiPath').asText('')}">
+<button type="button" id="edit-station-path">Edit digipeater path</button>
+<dialog id="station-path-editor" aria-labelledby="station-path-heading">
+<h2 id="station-path-heading" th:text="|Digipeater path for ${station.id}|"></h2>
+<form class="account-form" method="post" th:action="@{/stations/{call}/digipeater-path(call=${station.id})}">
+<input type="hidden" name="previousMode" th:value="${mode}"><input type="hidden" name="previousPath" th:value="${path}">
+<div th:replace="~{fragments/digi-path :: picker(${mode}, ${path}, false)}"></div>
+<div class="dialog-actions"><button type="submit">Update</button><button type="button" data-dialog-cancel>Cancel</button></div>
+</form></dialog>
+<dialog id="station-path-confirm" aria-labelledby="station-path-question">
+<h2 id="station-path-question" th:text="|Update the digipeater path for ${station.id}?|"></h2><p></p>
+<div class="dialog-actions"><button type="button" id="apply-station-path">Update</button><button type="button" data-dialog-cancel>Cancel</button></div>
+</dialog></div></section>
 <section class="panel" id="latest-weather"><h2>Current Weather</h2>
 <p th:if="${weather.isEmpty()}">No weather reports.</p>
 <div class="current-weather" th:if="${!weather.isEmpty()}" th:with="r=${weather[0]}">

@@ -26,7 +26,21 @@ import java.util.Locale;
 /**
  * TNC2 packet shared by transports. No AX.25 FCS is included in KISS frames.
  */
-public record Packet(String source, String destination, List<String> path, String information) {
+public record Packet(String source, String destination, List<String> path, String information,
+        @com.fasterxml.jackson.annotation.JsonIgnore boolean overridePath) {
+    public Packet(String source, String destination, List<String> path, String information) {
+        this(source, destination, path, information, false);
+    }
+
+    Packet forTransport(CommunicationConfig config) {
+        if ("APRS_IS".equals(config.type()))
+            return new Packet(source, destination, List.of("TCPIP*"), information);
+        if (overridePath) return this;
+        if (config.digiPath() == null || config.digiPath().isBlank())
+            return "NDJSON".equals(config.type()) || path.isEmpty() ? this : new Packet(source, destination, List.of(), information);
+        return new Packet(source, destination, List.of(config.digiPath().split(",")), information);
+    }
+
     public Packet {
         if (source == null || destination == null || information == null || path == null)
             throw new IllegalArgumentException("Incomplete packet");
@@ -67,6 +81,6 @@ public record Packet(String source, String destination, List<String> path, Strin
         if (!information.startsWith(";") || information.length() < 11 || information.charAt(10) != '*') {
             throw new IllegalArgumentException("An active object beacon is required");
         }
-        return new Packet(source, destination, path, information.substring(0, 10) + "_" + information.substring(11));
+        return new Packet(source, destination, path, information.substring(0, 10) + "_" + information.substring(11), overridePath);
     }
 }

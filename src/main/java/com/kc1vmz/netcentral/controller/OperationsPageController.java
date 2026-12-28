@@ -72,13 +72,31 @@ public class OperationsPageController {
         var station = stations.get(call);
         model.addAttribute("station", station);
         ObjectNode details = station.data().deepCopy();
-        details.remove("weatherObserved");
+        details.remove(List.of("weatherObserved", "digiPathMode", "digiPath"));
+        model.addAttribute("canEditPath", store.accounts().administrator());
         AprsSymbols.decorate(details);
         model.addAttribute("stationDetails", details);
         model.addAttribute("ignored", policy.ignored(station.id()));
         objectSecurity(station.id(), model);
         model.addAttribute("weather", reports.reports(call, "weather"));
         return "station";
+    }
+
+    @PostMapping("/stations/{call}/digipeater-path")
+    @org.springframework.transaction.annotation.Transactional
+    public String stationPath(@PathVariable String call, @RequestParam String digiPathMode,
+            @RequestParam(defaultValue = "") String digiPath, @RequestParam String previousMode,
+            @RequestParam(defaultValue = "") String previousPath) {
+        store.admin();
+        store.lock();
+        var current = stations.get(call);
+        // A new beacon changes the station version even when no administrator has edited the path.
+        if (!current.data().path("digiPathMode").asText("DEFAULT").equals(previousMode)
+                || !current.data().path("digiPath").asText("").equals(previousPath))
+            throw OperationsStore.bad("Digipeater path has changed. Reload the station and try again.");
+        stations.update(call, store.mapper().createObjectNode().put("digiPathMode", digiPathMode)
+                .put("digiPath", digiPath), current.version());
+        return "redirect:/stations/" + current.id();
     }
 
     @PostMapping("/stations/{call}")
@@ -287,7 +305,8 @@ public class OperationsPageController {
 
     private static final Map<String, List<String>> SETTING_GROUPS = Map.of(
             "external-services", List.of("identityResolver", "winlinkProvider"), "announcements", List.of("beaconSeconds"), "federation", List.of("federationEnabled", "federationUserDefinedEnabled", "federationMessagesEnabled", "federationInterrogateEnabled", "federationCallsign"),
-            "net-manager", List.of("netManagerEnabled", "netManagerCallsign", "netManagerOwner", "netManagerLatitude", "netManagerLongitude"),
+            "net-manager", List.of("netManagerEnabled", "netManagerCallsign", "netManagerOwner", "netManagerLatitude", "netManagerLongitude",
+                    "netManagerDigiPathMode", "netManagerDigiPath"),
             "timers", List.of("stationRetentionSeconds", "packetRetentionSeconds", "packetLimit", "reminderSeconds"));
     private static final Map<String, String> SETTING_TITLES = Map.of("external-services", "External Services", "announcements", "Announcements", "federation",
             "Federation", "net-manager", "Net Manager", "timers", "Timers");

@@ -48,13 +48,13 @@ final class KenwoodSession implements AutoCloseable {
         command("\003",3000);
         command("RESET\r",10000);
         command("MYCALL "+config.username()+"\r",3000);
-        command(unproto("APANC1"),3000);
+        command(unproto("APANC1", config.digiPath()),3000);
         for(String setting:new String[]{"ECHO OFF","MONITOR ON","MCOM OFF","MRPT ON","MSTAMP OFF","FLOW OFF","DIGIPEAT OFF","CONOK OFF","PACLEN 255","CR OFF"})
             command(setting+"\r",3000);
     }
 
-    private String unproto(String destination) {
-        return "UNPROTO "+destination+(config.digiPath()==null || config.digiPath().isBlank()?"":" VIA "+config.digiPath())+"\r";
+    private String unproto(String destination, String path) {
+        return "UNPROTO "+destination+(path==null || path.isBlank()?"":" VIA "+path)+"\r";
     }
 
     private void command(String text,long timeout) throws IOException {
@@ -79,7 +79,9 @@ final class KenwoodSession implements AutoCloseable {
         if(packet.information().length()>255 || packet.information().chars().anyMatch(c -> c<32 || c>126))
             throw new IOException("Kenwood payload must be at most 255 printable ASCII characters");
         KissCodec.validateAddress(packet.destination());
-        command(unproto(packet.destination()),3000);
+        var path = packet.forTransport(config).path();
+        for (String hop : path) KissCodec.validateAddress(hop);
+        command(unproto(packet.destination(), String.join(",", path)),3000);
         write("CONVERS\r");
         pause();
         write(packet.information()+"\r");

@@ -19,6 +19,7 @@
 <li><strong>Use map:</strong> Click the intended location. Drag the marker to adjust it and review the displayed coordinates.</li>
 </ul><p>A location is required so Net Central can beacon the net object with a usable position.</p></li>
 <li><p>In <strong>Communications</strong>, choose <strong>All eligible instances, including future ones</strong>, the default, or <strong>Selected instances</strong>. For Selected instances, check each connection the net should use. An empty selection transmits nowhere.</p></li>
+<li><p>Choose the net's <strong>Digipeater path</strong> for its beacon, withdrawal and start or stop bulletins. <strong>Default</strong> uses each connection's path. <strong>Direct</strong> sends without digipeaters. For <strong>Custom</strong>, enter the hops in order. Invitations and welcome messages use the recipient's <a th:href="@{/help/tutorials/configure-radio#digipeater-paths}">digipeater path settings</a>.</p></li>
 <li><p>Configure <strong>Participation</strong>:</p><ul>
 <li><strong>Open APRS check-in:</strong> Leave checked to allow stations to check in without being on the expected list. Uncheck it to restrict check-in to expected or invited callsign roots.</li>
 <li><strong>Expected callsigns:</strong> Enter callsigns separated by spaces or commas. Expected stations appear in the participant list with Expected status until they check in.</li>

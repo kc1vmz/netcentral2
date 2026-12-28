@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.accessor;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kc1vmz.netcentral.communication.*;
@@ -108,6 +109,7 @@ public class ResourceAccessor {
         data.put("symbolTableId", table);
         data.put("symbolTableCode", code);
         var old = store.find("OBJECT", id);
+        DigiPath.read(old != null && !input.has("digiPathMode") ? old.data() : input).save(data);
         if (old != null && old.data().has("keyValues"))
             data.set("keyValues", old.data().get("keyValues"));
         if (old != null && !type.equals(old.data().path("type").asText())

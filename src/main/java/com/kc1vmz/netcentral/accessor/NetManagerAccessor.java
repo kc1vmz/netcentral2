@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.accessor;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.context.event.EventListener;
@@ -74,6 +75,7 @@ public class NetManagerAccessor {
                 .put("configuredNetManager", true).put("alive", true).put("lat", Double.parseDouble(latitude))
                 .put("lon", Double.parseDouble(longitude)).put("comment", "Net Central Net Manager")
                 .put("symbolTableId", "/").put("symbolTableCode", "n");
+        new DigiPath(store.setting("netManagerDigiPathMode"), store.setting("netManagerDigiPath")).save(data);
         data.set("types", store.mapper().valueToTree(policy.classifyObject(data)));
         if (old != null && old.data().equals(data) && old.ownerId().equals(store.setting("netManagerOwner"))) return;
         var saved = store.saveInternal("OBJECT", call, store.setting("netManagerOwner"), data);

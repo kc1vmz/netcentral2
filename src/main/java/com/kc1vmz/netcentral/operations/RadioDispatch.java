@@ -90,7 +90,7 @@ public class RadioDispatch {
 
     public void withdraw(String owner, Packet packet) {
         // Capture routing before deletion. One best-effort send; no acknowledgement or retry record.
-        events.publishEvent(new Withdrawal(owner, packet, router.withdrawalInstances(owner)));
+        events.publishEvent(new Withdrawal(owner, router.ownerPath(owner, packet), router.withdrawalInstances(owner)));
     }
 
     @TransactionalEventListener

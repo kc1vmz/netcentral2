@@ -27,15 +27,26 @@
 <li><strong>KISS Serial or TNC2 Serial:</strong> Enter <strong>Initialization command 1</strong> and <strong>Initialization command 2</strong> only when needed. Leave them blank for an already prepared interface. Net Central sends a carriage return after each configured command.</li>
 <li><strong>Kenwood Serial:</strong> Enter <strong>Login callsign / Kenwood MYCALL</strong>. Net Central automatically performs RESET, MYCALL, and UNPROTO setup; there are no manual initialization-command fields for this type.</li>
 </ul></li>
-<li><p>Set the radio routing fields. Enter the <strong>Digipeater path</strong> appropriate for your operation, or leave it empty for direct transmission. For KISS, set <strong>KISS port/channel</strong> to the channel your TNC uses, commonly 0 for a single-channel interface. <strong>Transmit spacing (milliseconds)</strong> defaults to 1000; retain that starting value unless your setup requires different pacing.</p></li>
+<li><p>Set the connection's default <strong>Digipeater path</strong>. Leave it blank for direct transmission or enter the path used in your area. For KISS, set <strong>KISS port/channel</strong> to the channel your TNC uses, commonly 0 for a single-channel interface. Start with the default <strong>Transmit spacing (milliseconds)</strong> of 1000 unless your setup requires different pacing.</p></li>
 <li><p>Select <strong>Save connection</strong>. Net Central derives the instance name from its properties. An Active instance begins connecting; a Paused instance waits until you select <strong>Resume</strong> and confirm.</p></li>
 <li><p>Choose where outgoing traffic should go. Open <strong>Default communication selection</strong> for traffic without an explicit net or object selection. Choose all eligible instances or only selected instances, select <strong>Update</strong>, and confirm. Also review the Communications selection when creating or editing each net or object. A working connection must be included in the applicable selection to carry that traffic.</p></li>
 <li><p>If you started with Receive only, select <strong>Edit</strong>, change Transmission to <strong>Allow transmission</strong>, and save when you are ready to test outgoing traffic.</p></li>
+<li id="digipeater-paths"><p>Optional: choose a different <strong>Digipeater path</strong> for a net, object or station. Leave <strong>Default</strong> selected when each connection should use its own path.</p>
+<ul>
+<li><strong>Direct</strong> sends without digipeaters, even when the connection has a path configured.</li>
+<li><strong>Custom</strong> replaces the connection's path. Enter up to eight comma-separated addresses in transmission order, for example <code>WIDE1-1,WIDE2-1</code>. Use a path appropriate for your local network. Omit repeated-hop markers (<code>*</code>), Internet entries such as <code>TCPIP</code> and routing codes such as <code>qAR</code>.</li>
+</ul>
+<p>Choose where to set the override based on what you are sending.</p>
+<ul>
+<li><strong>Beacons and broadcasts</strong> use the originating net or object's path. Choose it under <strong>Communications</strong> when creating or editing a net, schedule or managed object. For the Net Manager object, use <a th:href="@{/setup/operations(section='net-manager')}">Settings → Net Manager</a> with Net Manager enabled.</li>
+<li><strong>Directed traffic</strong> uses the destination station's path, including for replies and acknowledgments. As an administrator, open <a th:href="@{/explorer}">Explorer</a>, select the exact station, choose <strong>View details</strong>, then <strong>Edit digipeater path</strong>. Choose a mode, select <strong>Update</strong>, review the change and confirm. Select <strong>Default</strong> to restore the connection's path.</li>
+</ul></li>
 </ol></section>
 <section class="panel"><h2>Verifying success</h2><ol>
 <li>On Communications, select <strong>Refresh</strong>. Confirm that the instance is Active and its connection state settles at CONNECTED or RECEIVE_ONLY as appropriate. Review any displayed error if it remains CONNECTING or RETRYING.</li>
 <li>Receive a known APRS transmission. Check that <strong>Received</strong> increases and <strong>Last packet</strong> updates. Open <a th:href="@{/explorer}">Explorer</a> to look for the station or object. A station appears on the map only when a usable position has been received.</li>
 <li>For a transmit test, use a net or object that selects this instance and send a suitable message or beacon. Confirm that <strong>Sent</strong> increases, and verify reception on another station or receiver. A local Sent count alone does not prove reception over the air.</li>
+<li>To verify an override, inspect the raw packet header on a second receiver. For a custom path, look for the requested hops after the destination. For Direct, check that the original transmission has no digipeaters. Test a beacon and a directed message separately because they can use different paths.</li>
 <li>For a directed message, first hear the destination on an eligible connection. Net Central uses the receiving connection or an eligible recently heard route; a <em>no route</em> result can mean the destination has not been heard, rather than a failed radio interface.</li>
 </ol></section>
 <section class="panel"><h2>Additional considerations</h2>
@@ -44,6 +55,8 @@
 <li><strong>Missing ports:</strong> Check the cable, device power, and driver, then reopen the connection dialog to reload the device list. Device names may change after reconnecting hardware.</li>
 <li><strong>Kenwood identity:</strong> Kenwood transmits using the configured MYCALL as the RF source callsign. Do not assume it can substitute every net or object callsign as the source in the same way as a KISS interface. Verify operation with your particular radio model.</li>
 <li><strong>Multiple connections:</strong> Multiple instances of each transport are supported. Selecting all eligible instances includes future instances too; selecting an empty set allows no transmissions through that selection.</li>
+<li>A single override applies across eligible radio and NDJSON connections. APRS-IS ignores it. KISS and Kenwood require AX.25-compatible addresses. An incompatible path prevents transmission on that connection without falling back to its default.</li>
+<li>A station override applies only to the exact callsign and SSID. For example, changing <code>N1ABC-7</code> leaves <code>N1ABC</code> unchanged. Deleting or expiring the station removes its override. A path cannot establish a missing route or enable a receive-only connection.</li>
 <li><strong>Pause versus Receive only:</strong> Paused stops the connection. Receive only keeps reception available while disabling outgoing transmissions.</li>
 <li><strong>Packet acknowledgments:</strong> Net Central handles APRS message ACK/REJ consistently across its radio transports. An acknowledgment is different from a successful local write to the TNC.</li>
 <li><strong>Troubleshooting:</strong> Review Failed, Discarded, Queued, and the displayed error on Communications. Check protocol, baud rate or TCP endpoint, radio settings, transmission permission, and routing selection before changing unrelated settings.</li>

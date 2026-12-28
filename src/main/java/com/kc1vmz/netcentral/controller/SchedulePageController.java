@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.controller;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.communication.DigiPath;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -108,6 +109,7 @@ public class SchedulePageController {
         var data = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         for (String field : List.of("announce", "checkinReminder", "questionReminder", "participantInviteAllowed"))
             data.put(field, values.containsKey(field));
+        DigiPath.form(values, data);
         if (values.containsKey("bulletinId")) data.put("bulletinId", values.get("bulletinId"));
         data.put("checkinMessage", values.getOrDefault("checkinMessage", "Check in with CI"));
         data.put("symbolTableId", values.getOrDefault("symbolTableId", "/"));
@@ -174,6 +176,7 @@ public class SchedulePageController {
         options.put("lat", lat).put("lon", lon);
         for (String field : List.of("announce", "checkinReminder", "questionReminder", "participantInviteAllowed"))
             options.put(field, Boolean.parseBoolean(values.getOrDefault(field, "false")));
+        DigiPath.form(values, options);
         if (values.containsKey("bulletinId")) options.put("bulletinId", values.get("bulletinId"));
         options.put("checkinMessage", values.getOrDefault("checkinMessage", ""));
         options.put("symbolTableId", values.getOrDefault("symbolTableId", "/"));

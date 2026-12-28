@@ -174,19 +174,11 @@ public final class StreamTransport implements CommunicationTransport {
         if (!AprsCallsign.supports(config.type(), packet))
             throw new IllegalArgumentException("Packet addresses are incompatible with " + config.type());
         if (kenwood != null) { kenwood.send(packet); return; }
-        if (config.type().equals("APRS_IS")) {
-            Packet wire = new Packet(packet.source(), packet.destination(), List.of("TCPIP*"), packet.information());
+        Packet wire = packet.forTransport(config);
+        if (config.type().startsWith("KISS_"))
+            output.write(KissCodec.encode(wire, config.kissPort()));
+        else
             output.write((wire.line() + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
-        } else {
-            List<String> path = config.digiPath() == null || config.digiPath().isBlank()
-                    ? List.of()
-                    : List.of(config.digiPath().split(","));
-            Packet wire = new Packet(packet.source(), packet.destination(), path, packet.information());
-            if (config.type().startsWith("TNC2_"))
-                output.write((wire.line() + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
-            else
-                output.write(KissCodec.encode(wire, config.kissPort()));
-        }
         output.flush();
     }
 

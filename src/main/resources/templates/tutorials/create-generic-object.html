@@ -20,6 +20,7 @@
 <li><p>Enter a <strong>Comment</strong> of up to 80 characters describing the location or its purpose. Choose the desired <strong>APRS symbol</strong> using the symbol picker.</p></li>
 <li><p>Leave <strong>Active (send periodic beacons)</strong> checked to advertise the object periodically.</p></li>
 <li><p>Choose <strong>Communications</strong>. Keep <strong>All eligible instances, including future ones</strong> to use all eligible connections, or choose <strong>Selected instances</strong> and check the intended connections. An empty selected set transmits nowhere.</p></li>
+<li><p>Choose the <strong>Digipeater path</strong> for object beacons and withdrawals. Keep <strong>Default</strong> to use each connection's path, select <strong>Direct</strong> for no digipeaters, or select <strong>Custom</strong> and enter the hops in order. For replies to radio queries, Net Central uses the requesting station's <a th:href="@{/help/tutorials/configure-radio#digipeater-paths}">digipeater path settings</a> instead.</p></li>
 <li><p>Review the callsign, type, coordinates, comment, symbol, and communication selection. Select <strong>Create</strong> and confirm the creation dialog. To abandon the form instead, select <strong>Cancel</strong> and confirm discarding the changes.</p></li>
 <li><p>Review the resulting <strong>Object Details</strong> pane. It shows the callsign, location, status, symbol and description, and comment. A Generic APRS Object does not display resource-value or priority-report panes.</p></li>
 </ol></section>
