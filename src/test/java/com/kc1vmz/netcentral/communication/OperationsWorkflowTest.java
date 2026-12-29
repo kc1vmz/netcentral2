@@ -1049,7 +1049,9 @@ class OperationsWorkflowTest {
             await(() -> get(b, "/api/v1/weatherReports").size() == 1);
             packet(app, instance, "WX002", "!4903.50N/07201.75W_180/010g015t070r000p000P000h50b10150");
             await(() -> get(b, "/api/v1/weatherReports").size() == 2);
-            for (String call : List.of("WX001", "WX002"))
+            packet(app, instance, "WX003", "!/6RF_/L&x_76Cg010t072r000p000P000h55b10132");
+            await(() -> get(b, "/api/v1/weatherReports").size() == 3);
+            for (String call : List.of("WX001", "WX002", "WX003"))
                 assertThat(get(b, "/api/v1/trackedStations/" + call).path("data").path("types").toString())
                         .contains("WEATHER", "REPEATER", "STATION");
             packet(app, instance, "WX001", ">Still reporting");
@@ -1058,7 +1060,7 @@ class OperationsWorkflowTest {
                     .contains("WEATHER", "REPEATER");
             ok(b, b.send("DELETE", "/api/v1/trackedStationTypeRules/" + weatherRule.path("id").asText()
                     + "?version=" + weatherRule.path("version").asLong(), Map.of()));
-            for (String call : List.of("WX001", "WX002"))
+            for (String call : List.of("WX001", "WX002", "WX003"))
                 assertThat(get(b, "/api/v1/trackedStations/" + call).path("data").path("types").toString())
                         .contains("WEATHER", "STATION").doesNotContain("REPEATER");
 

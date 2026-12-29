@@ -130,7 +130,7 @@ public class APRSWeatherReportFactory {
         ret.setSymbolTableId(StringUtils.stringify(data[8]));
         ret.setSymbolTableCode(StringUtils.stringify(data[17]));
 
-        // next is 7 bytes for wind speed/direction
+        // Compressed wind and compression type occupy three bytes.
         byte [] directionAndSpeed_bytes = Arrays.copyOfRange(data, 18, 21);
         String directionAndSpeed = new String(directionAndSpeed_bytes);
         ret = determineDirectionAndSpeedFromCompressed(ret, directionAndSpeed);
@@ -248,10 +248,23 @@ public class APRSWeatherReportFactory {
         return ret;
     }
 
+    static boolean hasCompressedWeather(byte[] data, int commentStart) {
+        int course = data[commentStart - 3], speed = data[commentStart - 2];
+        if (course != ' ' && (course < '!' || course > 'z' || speed < '!' || speed > '{')) return false;
+        // A weather symbol alone can also accompany an ordinary device status.
+        return scanWeatherData(new String(data, commentStart, data.length - commentStart,
+                java.nio.charset.StandardCharsets.ISO_8859_1), null);
+    }
+
     private static void parseWeatherData(byte[] bytes, APRSWeatherReport report) {
-        String text = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+        scanWeatherData(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1), report);
+    }
+
+    // With no output report, stop at the first available measurement.
+    private static boolean scanWeatherData(String text, APRSWeatherReport report) {
         var seen = new java.util.HashSet<Character>();
         int index = 0;
+        boolean measured = false;
         while (index < text.length()) {
             char field = text.charAt(index++);
             // Unknown text (including the w software/device suffix) terminates measurements.
@@ -267,9 +280,12 @@ public class APRSWeatherReportFactory {
                     || raw.chars().allMatch(c -> c == ' '))) continue;
             String pattern = field == 't' ? "(?:[0-9]{3}|-[0-9]{2})" : "[0-9]{" + width + "}";
             if (!raw.matches(pattern)) {
+                if (report == null) return false;
                 logger.debug("Invalid weather field from {}: {}{}", report.getCallsignFrom(), field, raw);
                 continue;
             }
+            if (report == null) return true;
+            measured = true;
             int value = Integer.parseInt(raw);
             switch (field) {
                 case 'c' -> report.setWindDirection(value);
@@ -286,6 +302,7 @@ public class APRSWeatherReportFactory {
                 case '#' -> report.setRawRainCounter(value);
             }
         }
+        return measured;
     }
 
     private static boolean parseWind(String wind, APRSWeatherReport report) {

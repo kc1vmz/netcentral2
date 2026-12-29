@@ -20,6 +20,7 @@ package com.kc1vmz.netcentral.operations;
     http://www.kc1vmz.com
 */
 
+import com.kc1vmz.netcentral.aprsobject.object.APRSPosition;
 import com.kc1vmz.netcentral.aprsobject.object.APRSWeatherReport;
 import com.kc1vmz.netcentral.communication.Packet;
 import com.kc1vmz.netcentral.parser.util.APRSTime;
@@ -30,6 +31,33 @@ import static org.assertj.core.api.Assertions.*;
 class WeatherParsingTest {
     private APRSWeatherReport weather(String information) {
         return (APRSWeatherReport) PacketDecoder.decode(Packet.parse("KC1TLF-15>APRS:" + information));
+    }
+
+    @Test void compressedWeatherUsesEncodedWindWithOrWithoutTimestamp() {
+        for (String prefix : new String[]{"!", "=", "@271628z", "/271628z"}) {
+            var report = weather(prefix + "/6RF_/L&x_76Cg010t072r000p000P000h55b10132");
+            assertThat(report.getLat()).isEqualTo("4722.94N");
+            assertThat(report.getLon()).isEqualTo("12244.18W");
+            assertThat(report.getWindDirection()).isEqualTo(88);
+            assertThat(report.getWindSpeed()).isEqualTo(4);
+            assertThat(report.getGust()).isEqualTo(10);
+            assertThat(report.getTemperature()).isEqualTo(72);
+            assertThat(report.getRainfallLast1Hr()).isZero();
+            assertThat(report.getRainfallLast24Hr()).isZero();
+            assertThat(report.getRainfallSinceMidnight()).isZero();
+            assertThat(report.getHumidity()).isEqualTo(55);
+            assertThat(report.getBarometricPressure()).isEqualTo(10132);
+        }
+    }
+
+    @Test void compressedWeatherSkipsMissingGustAndIgnoresDeviceComments() {
+        var report = weather("!/6RF_/L&x_22Kg...t029P000h46b10322");
+        assertThat(report.getGust()).isNull();
+        assertThat(report.getTemperature()).isEqualTo(29);
+        for (String suffix : new String[]{"_76C", "_76CWX3in1Plus2.0 t029", "_76Cg01", ">76Cg010t072"}) {
+            assertThat(PacketDecoder.decode(Packet.parse("WX001>APRS:!/6RF_/L&x" + suffix)))
+                    .isInstanceOf(APRSPosition.class);
+        }
     }
 
     @Test void validPositionlessAndMalformedRain() {

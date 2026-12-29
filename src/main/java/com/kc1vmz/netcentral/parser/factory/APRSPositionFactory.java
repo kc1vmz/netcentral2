@@ -77,7 +77,8 @@ public class APRSPositionFactory {
             }
         }
 
-        if ((data[messageIndex] < '0') || (data[messageIndex] > '9')) { // if it is not a digit, then it is compressed
+        boolean compressed = data[messageIndex] < '0' || data[messageIndex] > '9';
+        if (compressed) {
             // compressed location data
             ret.setSymbolTableId(StringUtils.stringify(data[messageIndex]));
             ret.setSymbolTableCode(StringUtils.stringify(data[messageIndex+9]));
@@ -128,9 +129,9 @@ public class APRSPositionFactory {
             ret.setDirectivity(calculateDirectivity(comment[6]));
             commentStr = commentStr.substring(7);  // skip DFS data
         } else if (ret.getSymbolTableCode().equals("_")) {
-            // weather report has a symbol code of _
-            if ((commentStr != null) && (commentStr.length() >= 7) && (commentStr.substring(0, 7).matches("[0-9. ]{3}/[0-9. ]{3}"))) {
-                // there is really a weather report - has SSS/DDD
+            // Compressed positions carry wind in the last three bytes of the position block.
+            if (compressed ? APRSWeatherReportFactory.hasCompressedWeather(data, messageIndex)
+                    : commentStr.length() >= 7 && commentStr.substring(0, 7).matches("[0-9. ]{3}/[0-9. ]{3}")) {
                 ret.setHasWeatherReport(true);
                 ret.setWeatherReport(commentStr);
             }
